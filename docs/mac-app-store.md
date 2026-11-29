@@ -14,7 +14,40 @@ See Apple's instructions for [certificates](https://developer.apple.com/help/acc
 
 ## Build the upload package
 
-Run the **Build Mac App Store input** GitHub Actions workflow on main. Download its **Mac-App-Store-input-arm64** artifact and extract it. Verify the ZIP against the included SHA-256 checksum. Obtain the same source revision on your Mac. This input bundles managed assemblies into one executable while keeping native libraries beside it. The public release ZIP uses a multi-file runtime and must not be used for Store signing: it can abort during sandboxed AppKit initialization ([upstream report](https://github.com/AvaloniaUI/Avalonia/issues/6529)).
+### GitHub Actions (recommended)
+
+One-time setup on the Mac that holds your Store certificates:
+
+1. Open **Keychain Access → login → My Certificates**. Export the **Apple Distribution** certificate used by your provisioning profile, including its private key, as `application.p12`. If there are several certificates, use the one matching your profile. Export **3rd Party Mac Developer Installer** (Mac Installer Distribution), including its private key, as `installer.p12`. Use the same non-empty export password for both files. Do not use the Developer ID certificate used for DMGs.
+2. Open [repository Actions secrets](https://github.com/gruetze-software/VideoScrap2000/settings/secrets/actions) and add these four **repository secrets**. Keep the P12 files, password and profile out of commits and workflow artifacts.
+
+| Secret | Value |
+| --- | --- |
+| `MAC_APP_STORE_APPLICATION_P12_BASE64` | Base64-encoded `application.p12` |
+| `MAC_APP_STORE_INSTALLER_P12_BASE64` | Base64-encoded `installer.p12` |
+| `MAC_APP_STORE_CERTIFICATE_PASSWORD` | The export password shared by both P12 files |
+| `MAC_APP_STORE_PROFILE_BASE64` | Base64-encoded `VideoScrap2000_App_Store.provisionprofile` |
+
+On your Mac, copy each file's Base64 value to the clipboard and paste it into its corresponding secret:
+
+```sh
+base64 -i "$HOME/Downloads/application.p12" | pbcopy
+base64 -i "$HOME/Downloads/installer.p12" | pbcopy
+base64 -i "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" | pbcopy
+```
+
+Run each command separately and save its secret before running the next command. Enter the P12 password directly as the password secret. This follows [GitHub's certificate setup guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
+
+3. Open [Build Mac App Store package](https://github.com/gruetze-software/VideoScrap2000/actions/workflows/mac-app-store.yml), select **Run workflow → main**, and leave **Require Store signing secrets and produce a Transporter PKG** enabled. Version 1.5.2 defaults to Store build **1.5.5**. If that build has already been uploaded, specify a new build number, such as **1.5.6**, in the optional override field.
+4. After the workflow succeeds, download **Mac-App-Store-PKG-arm64**, extract it, and upload **VideoScrap2000-1.5.2-arm64-store.pkg** using Transporter. The artifact also includes a SHA-256 checksum. This creates the signed package; it does not upload it to Apple automatically.
+
+Release builds also create the signed PKG once all four secrets are configured. Until then, they continue to build only the Store input with an explicit warning. Partially configured secrets fail the Store job rather than silently omitting the package. Store PKGs and input ZIPs remain separate Actions artifacts and are excluded from public release downloads.
+
+The runner imports certificates into a temporary keychain, selects Store identities with private keys, and removes the keychain and decoded credentials after success or failure. The existing packaging checks verify the application signing certificate against the provisioning profile, sandbox entitlements, readable permissions, quarantine attributes and the final package's signatures.
+
+### Sign locally on your Mac
+
+The workflow also provides **Mac-App-Store-input-arm64** for local signing. Download and extract it, verify the ZIP against the included SHA-256 checksum, and obtain the same source revision on your Mac. This input bundles managed assemblies into one executable while keeping native libraries beside it. The public release ZIP uses a multi-file runtime and must not be used for Store signing: it can abort during sandboxed AppKit initialization ([upstream report](https://github.com/AvaloniaUI/Avalonia/issues/6529)).
 
 Confirm the exact application identity with **security find-identity -v -p codesigning**, and the installer identity in Keychain Access. Substitute the real names and profile path below.
 

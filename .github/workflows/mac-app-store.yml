@@ -1,6 +1,15 @@
-name: Build Mac App Store input
+name: Build Mac App Store package
 on:
   workflow_dispatch:
+    inputs:
+      require_signed_package:
+        description: Require Store signing secrets and produce a Transporter PKG
+        type: boolean
+        default: true
+      build_number:
+        description: Optional CFBundleVersion override for a new Store upload
+        type: string
+        default: ''
   workflow_call:
 permissions:
   contents: read
@@ -9,12 +18,41 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     env:
-      MAC_APP_STORE_BUILD_NUMBER: '1.5.5'
+      MAC_APP_STORE_BUILD_NUMBER: ${{ inputs.build_number || '1.5.5' }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '10.0.x'
+      - name: Check Store signing configuration
+        id: signing
+        env:
+          REQUIRE_SIGNED_PACKAGE: ${{ inputs.require_signed_package || false }}
+          MAC_APP_STORE_APPLICATION_P12_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MAC_APP_STORE_APPLICATION_P12_BASE64 || '' }}
+          MAC_APP_STORE_INSTALLER_P12_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MAC_APP_STORE_INSTALLER_P12_BASE64 || '' }}
+          MAC_APP_STORE_CERTIFICATE_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MAC_APP_STORE_CERTIFICATE_PASSWORD || '' }}
+          MAC_APP_STORE_PROFILE_BASE64: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MAC_APP_STORE_PROFILE_BASE64 || '' }}
+        run: |
+          set +x
+          configured=0
+          missing=()
+          for name in MAC_APP_STORE_APPLICATION_P12_BASE64 MAC_APP_STORE_INSTALLER_P12_BASE64 MAC_APP_STORE_CERTIFICATE_PASSWORD MAC_APP_STORE_PROFILE_BASE64; do
+            if [[ -n ${!name:-} ]]; then configured=$((configured + 1)); else missing+=("$name"); fi
+          done
+          if [[ $configured == 4 ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          elif [[ $configured != 0 || $REQUIRE_SIGNED_PACKAGE == true ]]; then
+            echo "::error::Missing Store signing secrets: ${missing[*]}"
+            exit 1
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Store signing secrets are not configured; building the Store input only.'
+            echo 'Store input only: configure the four MAC_APP_STORE signing secrets to also produce a Transporter PKG.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Test Store signing setup and cleanup
+        run: |
+          bash -n scripts/build-mac-app-store-signed.sh scripts/package-mac-app-store.sh
+          python3 scripts/test-mac-app-store-signing.py
       - name: Build single-file Apple Silicon Store input
         shell: pwsh
         env:
@@ -47,3 +85,31 @@ jobs:
             artifacts/**/*-store-input.zip
             artifacts/**/*-store-input.zip.sha256
           if-no-files-found: error
+      - name: Sign Transporter package
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          MAC_APP_STORE_APPLICATION_P12_BASE64: ${{ secrets.MAC_APP_STORE_APPLICATION_P12_BASE64 }}
+          MAC_APP_STORE_INSTALLER_P12_BASE64: ${{ secrets.MAC_APP_STORE_INSTALLER_P12_BASE64 }}
+          MAC_APP_STORE_CERTIFICATE_PASSWORD: ${{ secrets.MAC_APP_STORE_CERTIFICATE_PASSWORD }}
+          MAC_APP_STORE_PROFILE_BASE64: ${{ secrets.MAC_APP_STORE_PROFILE_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, xml.etree.ElementTree as ET
+          version = ET.parse('MovieScrap2000/MovieScrap2000.csproj').findtext('./PropertyGroup/Version')
+          archives = list(pathlib.Path('artifacts').rglob('*-store-input.zip'))
+          assert len(archives) == 1, archives
+          output = pathlib.Path('artifacts/store-package') / f'VideoScrap2000-{version}-arm64-store.pkg'
+          output.parent.mkdir(parents=True, exist_ok=True)
+          subprocess.run(['bash', 'scripts/build-mac-app-store-signed.sh', str(archives[0]), str(output)], check=True)
+          PY
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          name: Mac-App-Store-PKG-arm64
+          path: |
+            artifacts/store-package/*.pkg
+            artifacts/store-package/*.pkg.sha256
+          if-no-files-found: error
+      - name: Describe Store package
+        if: steps.signing.outputs.enabled == 'true'
+        run: echo 'Transporter package is available in Mac-App-Store-PKG-arm64. Download and extract that artifact, then upload the .pkg with Transporter. It is not included in public release downloads.' >> "$GITHUB_STEP_SUMMARY"
