@@ -186,11 +186,48 @@ public class MetadataService : IDisposable
 	}
 
 	/// <summary>
-	/// Einzel-Check: Prüft, ob ein Film über den FolderPath existiert und gibt die ID zurück.
+	/// Repairs a missing movie path only when its folder contains a single replacement video.
 	/// </summary>
-	/// <param name="folderPath"></param>
-	/// <param name="cancellationToken"></param>
-	/// <returns>DB-Id des Films</returns>
+	/// <returns>The replacement path, or null when no safe change is possible.</returns>
+	public async Task<string?> ReconcileMovieVideoPathAsync(int movieId, string folderPath, CancellationToken token)
+    {
+        return await _dbManager.ExecuteAsync<string?>(async connection =>
+        {
+            using var read = connection.CreateCommand();
+            read.CommandText = "SELECT VideoFilePath, JsonMetadata FROM Movie WHERE Id = @Id";
+            read.Parameters.AddWithValue("@Id", movieId);
+            string oldPath;
+            string? json;
+            using (var reader = await read.ExecuteReaderAsync(token))
+            {
+                if (!await reader.ReadAsync(token)) return null;
+                oldPath = reader.IsDBNull(0) ? "" : reader.GetString(0);
+                json = reader.IsDBNull(1) ? null : reader.GetString(1);
+            }
+            if (File.Exists(oldPath) || !Directory.Exists(folderPath)) return null;
+            string[] candidates;
+            try
+            {
+                candidates = Directory.EnumerateFiles(folderPath)
+                    .Where(path => MovieManager.VideoExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
+                    .Take(2).ToArray();
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            if (candidates.Length != 1 || candidates[0] == oldPath) return null;
+            // Preserve cached metadata and actor links; only technical data belongs to the old file.
+            var nfo = string.IsNullOrWhiteSpace(json) ? null : NfoSerializer.Deserialize<Movie>(json);
+            if (nfo is not null) nfo.FileInfo = null;
+            using var update = connection.CreateCommand();
+            update.CommandText = "UPDATE Movie SET VideoFilePath = @Path, JsonMetadata = @Json WHERE Id = @Id";
+            update.Parameters.AddWithValue("@Path", candidates[0]);
+            update.Parameters.AddWithValue("@Json", (object?)(nfo is null ? json : NfoSerializer.Serialize(nfo)) ?? DBNull.Value);
+            update.Parameters.AddWithValue("@Id", movieId);
+            await update.ExecuteNonQueryAsync(token);
+            return candidates[0];
+        });
+    }
+
 	public async Task<int> CheckMovieExistsAsync(string folderPath, CancellationToken cancellationToken)
 	{
 		object? result = await _dbManager.ExecuteScalarAsync<object?>(async connection =>
@@ -1854,7 +1891,18 @@ public class MovieViewModel : System.ComponentModel.INotifyPropertyChanged
 	public string FolderPath { get; set; } = string.Empty;
 
 	// Der vollständige Pfad zur Haupt-Videodatei (aus der DB-Spalte VideoFilePath)
-	public string VideoFilePath { get; set; } = string.Empty;
+    private string videoFilePath = string.Empty;
+	public string VideoFilePath
+    {
+        get => videoFilePath;
+        set
+        {
+            if (videoFilePath == value) return;
+            videoFilePath = value;
+            PropertyChanged?.Invoke(this, new(nameof(VideoFilePath)));
+            PropertyChanged?.Invoke(this, new(nameof(VideoFileName)));
+        }
+    }
 
 	// Nur der Dateiname zur einfachen Anzeige
 	public string VideoFileName => Path.GetFileName(VideoFilePath);

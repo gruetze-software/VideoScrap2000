@@ -96,7 +96,7 @@
                         <TextBlock Grid.Column="2" Text="ID" FontWeight="SemiBold"/>
                       </Grid>
                     </Border>
-                    <ListBox Grid.Row="1" x:Name="SeriesCast" ItemsSource="{Binding ShowEditor.Actors}" SelectedItem="{Binding SelectedActor}"
+                    <ListBox Grid.Row="1" x:Name="SeriesCast" ItemsSource="{Binding ShowEditor.Actors}" SelectedItem="{Binding SelectedActor}" views:ActorReorder.IsEnabled="True"
                              SelectionMode="Multiple" KeyDown="ActorKeyDown" Background="Transparent" BorderThickness="0">
                       <ListBox.Styles>
                         <Style Selector="ListBoxItem"><Setter Property="MinHeight" Value="30"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>

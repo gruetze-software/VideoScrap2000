@@ -74,6 +74,8 @@
   "Änderungen speichern": "Save changes",
   "Änderungsdatum der Videodatei": "Video file modification date",
   "Artwork": "Artwork",
+  "Metadatensprache verwenden": "Use metadata language",
+  "Automatische Auswahl: gewählte Artwork-Sprache, dann Englisch, sprachneutrale und andere Bilder. Bei automatischer Bildsprache gilt die Metadatensprache. Manuelle Auswahl: Metadatensprache, Englisch, übrige Bilder. Bildtexte werden nicht übersetzt; Episodenbilder sind meist sprachneutral.": "Automatic selection: chosen artwork language, then English, language-neutral and other images. Automatic artwork language follows the metadata language. Manual selection: metadata language, English, remaining images. Image text is not translated; episode stills are usually language-neutral.",
   "Artwork suchen": "Search artwork",
   "Artwork wird geladen …": "Loading artwork …",
   "Auswählen": "Browse",

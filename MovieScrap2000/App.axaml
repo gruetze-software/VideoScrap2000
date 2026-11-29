@@ -27,6 +27,8 @@
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
+    <Style Selector="ListBoxItem.actorDropBefore"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="BorderThickness" Value="0,2,0,0"/></Style>
+    <Style Selector="ListBoxItem.actorDropAfter"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="BorderThickness" Value="0,0,0,2"/></Style>
     <FluentTheme>
       <FluentTheme.Palettes>
         <ColorPaletteResources x:Key="Light" Accent="#216F69"/>

@@ -166,6 +166,8 @@ namespace MovieScrap2000
 				// Existiert bereits ein Eintrag in der DB für diesen Filmordner?
 				int existingMovieId = await _metadataService.CheckMovieExistsAsync(folderPath, cancellationToken);
 				bool movieAlreadyExists = existingMovieId > 0;
+                if (movieAlreadyExists && movieNfo is null)
+                    await _metadataService.ReconcileMovieVideoPathAsync(existingMovieId, folderPath, cancellationToken);
 
 				// 🛑 3. Platzhalter erstellen, wenn KEIN gültiges NFO-Objekt existiert
 				if (movieNfo == null)

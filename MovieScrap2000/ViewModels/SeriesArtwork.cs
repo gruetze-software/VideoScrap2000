@@ -129,8 +129,13 @@ public partial class SeriesViewModel
 
     partial void OnSelectedActorChanged(ActorEditor? value) => RefreshActorPreview();
 
+    private CancellationTokenSource? actorPreviewLoading;
+    internal Task ActorPortraitLoadingTask { get; private set; } = Task.CompletedTask;
+    internal void CancelActorPreview() => actorPreviewLoading?.Cancel();
+
     public void RefreshActorPreview()
     {
+        actorPreviewLoading?.Cancel();
         ActorPreview = null;
         if (SelectedActor is not { } actor || SelectedShow is not { } show) return;
         var folder = show.Show.FolderPath;
@@ -138,7 +143,46 @@ public partial class SeriesViewModel
         var path = actor.Thumb;
         if (string.IsNullOrWhiteSpace(path)) path = fallback;
         else if (!Uri.IsWellFormedUriString(path, UriKind.Absolute)) path = Path.Combine(folder, path);
-        ActorPreview = new(path, actor.HasPendingPortrait ? actor.PortraitPreviewData ?? actor.ThumbData : null, FallbackPath: fallback);
+        if (actor.HasPendingPortrait && actor.PortraitProfile == ActorPortraitProfile)
+        {
+            ActorPreview = new(path, actor.PortraitPreviewData ?? actor.ThumbData, FallbackPath: fallback);
+            return;
+        }
+        ActorPortraitLoadingTask = LoadActorPreviewAsync(actor, show, path, fallback);
+    }
+
+    private async Task LoadActorPreviewAsync(ActorEditor actor, SeriesShowRow show, string path, string fallback)
+    {
+        using var cts = new CancellationTokenSource();
+        actorPreviewLoading = cts;
+        try
+        {
+            var bytes = actor.ThumbData;
+            if (bytes is not { Length: > 0 })
+            {
+                var local = !Uri.IsWellFormedUriString(path, UriKind.Absolute) || Path.IsPathRooted(path) && !path.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+                var file = local && File.Exists(path) ? path : File.Exists(fallback) ? fallback : null;
+                if (file is not null) bytes = await File.ReadAllBytesAsync(file, cts.Token);
+            }
+            var portrait = await ActorPortraitImages.ReadAsync(actor.HasPendingPortrait ? "" : path,
+                ActorPortraitProfile == ArtworkProfile.Original ? actor.PortraitOriginalData ?? bytes : bytes,
+                ActorPortraitProfile, ActorPortraitImages.CheckSource(actor, ActorPortraitProfile), cts.Token);
+            bytes = portrait?.Bytes;
+            cts.Token.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(actor, SelectedActor) || !ReferenceEquals(show, SelectedShow)) return;
+            actor.PortraitSourceChecked = bytes is { Length: > 0 };
+            actor.PortraitProfile = ActorPortraitProfile;
+            if (actor.HasPendingPortrait) actor.PortraitPreviewData = bytes;
+            else
+            {
+                actor.ThumbData = bytes;
+                if (portrait is not null && !ReferenceEquals(portrait.Bytes, portrait.Source)) actor.PortraitOriginalData = portrait.Source;
+            }
+            ActorPreview = bytes is { Length: > 0 } ? new(path, bytes, FallbackPath: fallback) : null;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
+        finally { if (ReferenceEquals(actorPreviewLoading, cts)) actorPreviewLoading = null; }
     }
 
     public ArtworkWindow? CreateArtworkSearch()
@@ -153,7 +197,7 @@ public partial class SeriesViewModel
             return null;
         }
         return new ArtworkWindow(id, ArtworkSearchType, CreateScraper(), main.ArtworkLanguage,
-            tvdbId: tvdbId, season: SelectedSeason?.Number);
+            tvdbId: tvdbId, season: SelectedSeason?.Number, metadataLanguage: main.MetadataLanguage);
     }
 
     public void StageSeriesArtwork(IEnumerable<ImageCacheItem> images, int? season)
@@ -183,7 +227,8 @@ public partial class SeriesViewModel
         main.Status = "Artwork zum Entfernen vorgemerkt. Mit Änderungen speichern wird es entfernt und als .bak gesichert.";
     }
 
-    private async Task<int> DownloadArtworkAsync(SeriesShowRow show, int id, JsonElement details, TMDbScraperManager scraper, CancellationToken token)
+    private async Task<int> DownloadArtworkAsync(SeriesShowRow show, int id, JsonElement details, TMDbScraperManager scraper, CancellationToken token,
+        IReadOnlyList<TvdbArtwork>? tvdbArtwork = null)
     {
         ArtworkSourceWarning = "";
         var seasons = show.Episodes.Select(episode => episode.Editor.SeasonNumber).Where(season => season.HasValue).Distinct().ToArray();
@@ -206,6 +251,11 @@ public partial class SeriesViewModel
             targets.Add((SeasonArtworkName(season, "banner"), ImageTypes.Banner, season, null, ImageType.Backdrop));
             targets.Add((SeasonArtworkName(season, FanartName), ImageTypes.Fanart, season, null, ImageType.Backdrop));
             targets.Add((SeasonArtworkName(season, "landscape"), ImageTypes.Landscape, season, null, ImageType.Backdrop));
+        }
+        foreach (var image in tvdbArtwork ?? [])
+        {
+            var name = image.Season.HasValue ? SeasonArtworkName(image.Season, image.Type).ToLowerInvariant() : image.Type.ToLowerInvariant();
+            if (!targets.Any(target => target.Name == name)) targets.Add((name, image.Type, image.Season, null, ImageType.Poster));
         }
         var missing = targets.Where(target => !show.Artwork.ContainsKey(target.Name) && !show.RemovedArtwork.Contains(target.Name)).ToArray();
         if (missing.Length == 0) return 0;
@@ -231,41 +281,38 @@ public partial class SeriesViewModel
                 var fanartImages = SeriesArtworkCatalog.FanartFields(target.Type, target.Season)
                     .SelectMany(type => SeriesNfoEditor.Array(artwork, type))
                     .Where(image => MatchesSeason(image, target.Season)).ToArray();
-                var data = await DownloadFirstImageAsync(fanartImages
-                    .Where(image => LanguagePreferences.ImagePriority(SeriesNfoEditor.Text(image, "lang"), language) == 0)
-                    .Select(image => SeriesNfoEditor.Text(image, "url")).OfType<string>(), scraper, token);
-                if (data is null)
+                byte[]? data = null;
+                var sources = fanartImages.Select(image => (Path: SeriesNfoEditor.Text(image, "url"), Remote: true,
+                    Priority: LanguagePreferences.ImagePriority(SeriesNfoEditor.Text(image, "lang"), language))).ToList();
+                if (tvdbArtwork is not null)
+                    sources.AddRange(tvdbArtwork.Where(image => image.Type.Equals(target.Type, StringComparison.OrdinalIgnoreCase) && image.Season == target.Season)
+                        .Select(image => ((string?)image.Url, true, LanguagePreferences.ImagePriority(image.Language, language))));
+                if (id > 0 && scraper.ArtworkEnabled && target.Type is (ImageTypes.Poster or ImageTypes.Fanart or ImageTypes.ClearLogo))
                 {
-                    var sources = fanartImages.Select(image => (Path: SeriesNfoEditor.Text(image, "url"), Remote: true,
-                        Priority: LanguagePreferences.ImagePriority(SeriesNfoEditor.Text(image, "lang"), language)))
-                        .Where(source => source.Priority != 0).ToList();
-                    if (scraper.ArtworkEnabled && target.Type is (ImageTypes.Poster or ImageTypes.Fanart or ImageTypes.ClearLogo))
+                    var key = target.Season ?? -1;
+                    if (!tmdbImages.TryGetValue(key, out var images))
                     {
-                        var key = target.Season ?? -1;
-                        if (!tmdbImages.TryGetValue(key, out var images))
-                        {
-                            try { images = await scraper.GetSeriesImagesAsync(id, target.Season, token); }
-                            catch (Exception ex) when (ex is HttpRequestException or JsonException) { System.Diagnostics.Trace.WriteLine(ex); images = new(); }
-                            tmdbImages[key] = images;
-                        }
-                        IEnumerable<TmdbImage> matching = target.Type switch
-                        {
-                            ImageTypes.Poster => images.Posters,
-                            ImageTypes.Fanart => images.Backdrops,
-                            _ => images.Logos
-                        };
-                        sources.AddRange(matching.Select(image => (image.FilePath, false, LanguagePreferences.ImagePriority(image.Iso6391, language))));
+                        try { images = await scraper.GetSeriesImagesAsync(id, target.Season, token); }
+                        catch (Exception ex) when (ex is HttpRequestException or JsonException) { System.Diagnostics.Trace.WriteLine(ex); images = new(); }
+                        tmdbImages[key] = images;
                     }
-                    foreach (var source in sources.Where(source => !string.IsNullOrWhiteSpace(source.Path)).OrderBy(source => source.Priority).Take(6))
+                    IEnumerable<TmdbImage> matching = target.Type switch
                     {
-                        try
-                        {
-                            var bytes = source.Remote ? await scraper.GetImageFromFanArtTvByteArrayAsync(source.Path!, token)
-                                : await scraper.GetImageFromTMDbByteArrayAsync(source.Path!, ImageSize.Original, target.TmdbType, token);
-                            if (await IsUsableImageAsync(bytes, token)) { data = bytes; break; }
-                        }
-                        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { System.Diagnostics.Trace.WriteLine(ex); }
+                        ImageTypes.Poster => images.Posters,
+                        ImageTypes.Fanart => images.Backdrops,
+                        _ => images.Logos
+                    };
+                    sources.AddRange(matching.Select(image => (image.FilePath, false, LanguagePreferences.ImagePriority(image.Iso6391, language))));
+                }
+                foreach (var source in sources.Where(source => !string.IsNullOrWhiteSpace(source.Path)).OrderBy(source => source.Priority).Take(6))
+                {
+                    try
+                    {
+                        var bytes = source.Remote ? await scraper.GetImageFromFanArtTvByteArrayAsync(source.Path!, token)
+                            : await scraper.GetImageFromTMDbByteArrayAsync(source.Path!, ImageSize.Original, target.TmdbType, token);
+                        if (await IsUsableImageAsync(bytes, token)) { data = bytes; break; }
                     }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { System.Diagnostics.Trace.WriteLine(ex); }
                 }
                 if (data is null && scraper.ArtworkEnabled && target.TmdbPath is { Length: > 0 } path)
                 {
@@ -288,22 +335,6 @@ public partial class SeriesViewModel
         var value = SeriesNfoEditor.Text(image, "season");
         return season is null ? string.IsNullOrWhiteSpace(value) || string.Equals(value, "all", StringComparison.OrdinalIgnoreCase)
             : int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number == season;
-    }
-
-    private static async Task<byte[]?> DownloadFirstImageAsync(IEnumerable<string> urls, TMDbScraperManager scraper, CancellationToken token)
-    {
-        foreach (var url in urls.Take(3))
-        {
-            token.ThrowIfCancellationRequested();
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) continue;
-            try
-            {
-                var data = await scraper.GetImageFromFanArtTvByteArrayAsync(uri.AbsoluteUri, token);
-                if (await IsUsableImageAsync(data, token)) return data;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested) { System.Diagnostics.Trace.WriteLine(ex); }
-        }
-        return null;
     }
 
     private static async Task<bool> IsUsableImageAsync(byte[]? bytes, CancellationToken token)

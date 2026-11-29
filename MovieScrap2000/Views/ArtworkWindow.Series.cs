@@ -93,5 +93,6 @@ public partial class ArtworkWindow
             : string.IsNullOrWhiteSpace(value) || value.Equals("all", StringComparison.OrdinalIgnoreCase);
     }
 
-    private int LanguagePriority(string? value) => LanguagePreferences.ImagePriority(value, language);
+    private int LanguagePriority(string? value) => LanguagePreferences.ImagePriority(value,
+        automaticTypes is null ? selectionLanguage : language);
 }

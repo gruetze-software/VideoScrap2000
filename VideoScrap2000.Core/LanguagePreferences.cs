@@ -44,7 +44,24 @@ public static class LanguagePreferences
         return Math.Max(0, ContentLanguages.ToList().FindIndex(value => value == language));
     }
 
-    public static int ImagePriority(string? language, string preferred) =>
-        string.Equals(language?.Split('-')[0], preferred.Split('-')[0], StringComparison.OrdinalIgnoreCase) ? 0
-        : string.IsNullOrWhiteSpace(language) || language is "00" or "null" ? 1 : 2;
+    public static string ResolveArtwork(string? preference, string? metadataPreference, string? clientCulture = null) =>
+        ResolveContent(string.IsNullOrWhiteSpace(preference) || preference.Equals("System", StringComparison.OrdinalIgnoreCase)
+            ? metadataPreference : preference, clientCulture);
+
+    public static string? ImageLanguage(string? language)
+    {
+        var code = language?.Trim().Replace('_', '-').Split('-')[0].ToLowerInvariant();
+        if (string.IsNullOrEmpty(code) || code is "00" or "null" or "und" or "zxx") return null;
+        if (code.Length == 3)
+            return CultureInfo.GetCultures(CultureTypes.NeutralCultures)
+                .FirstOrDefault(culture => culture.ThreeLetterISOLanguageName.Equals(code, StringComparison.OrdinalIgnoreCase))?.TwoLetterISOLanguageName ?? code;
+        return code;
+    }
+
+    public static int ImagePriority(string? language, string preferred)
+    {
+        var code = ImageLanguage(language);
+        if (code is not null && code == ImageLanguage(preferred)) return 0;
+        return code == "en" ? 1 : code is null ? 2 : 3;
+    }
 }

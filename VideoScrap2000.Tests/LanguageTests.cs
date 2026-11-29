@@ -47,10 +47,10 @@ public class LanguageTests
     [Theory]
     [InlineData("FR", "fr-CA", 0)]
     [InlineData("fr-FR", "fr-CA", 0)]
-    [InlineData("00", "fr-CA", 1)]
-    [InlineData(null, "fr-CA", 1)]
-    [InlineData("en", "fr-CA", 2)]
-    public void ArtworkLanguageRanksPreferredThenNeutralThenOthers(string? language, string preferred, int priority) =>
+    [InlineData("00", "fr-CA", 2)]
+    [InlineData(null, "fr-CA", 2)]
+    [InlineData("en", "fr-CA", 1)]
+    public void ArtworkLanguageRanksPreferredThenEnglishThenNeutralAndOthers(string? language, string preferred, int priority) =>
         Assert.Equal(priority, LanguagePreferences.ImagePriority(language, preferred));
 
     [Fact]

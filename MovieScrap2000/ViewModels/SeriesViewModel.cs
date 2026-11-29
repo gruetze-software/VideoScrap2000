@@ -287,6 +287,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
             show.Editor.Actors[index].ThumbData = actors[index].ThumbData;
             show.Editor.Actors[index].HasPendingPortrait = false;
             show.Editor.Actors[index].PortraitPreviewData = null;
+            show.Editor.Actors[index].PortraitOriginalData = null;
         }
         if (ReferenceEquals(show, SelectedShow)) RefreshActorPreview();
         show.Editor.HasNfo = true;
@@ -687,7 +688,7 @@ public partial class SeriesNfoEditor : ObservableObject
             Role = Text(actor, "character") ?? string.Join(" / ", Array(actor, "roles")
                 .Select(role => Text(role, "character")).Where(role => !string.IsNullOrWhiteSpace(role)).Distinct()),
             TmdbId = ReadNumber(Text(actor, "id") ?? ""), Order = index,
-            Thumb = Text(actor, "profile_url") ?? (Text(actor, "profile_path") is { Length: > 0 } profile ? "https://image.tmdb.org/t/p/w185" + profile : "")
+            Thumb = Text(actor, "profile_url") ?? (Text(actor, "profile_path") is { Length: > 0 } profile ? "https://image.tmdb.org/t/p/original" + profile : "")
         }).ToArray();
 
     public void ApplyEpisode(JsonElement data)

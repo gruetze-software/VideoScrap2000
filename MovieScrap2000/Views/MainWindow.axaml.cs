@@ -331,7 +331,7 @@ public partial class MainWindow : Window
     private async Task ShowArtworkDialogAsync(int id, string requestedType, MovieViewModel selectedMovie, IReadOnlySet<string>? automaticTypes)
     {
         var dialog = new ArtworkWindow(id, requestedType, scraper: new TMDbScraperManager(settings: model.Scrapers),
-            language: model.ArtworkLanguage, automaticTypes: automaticTypes, imdbId: model.Imdb.Trim());
+            language: model.ArtworkLanguage, automaticTypes: automaticTypes, imdbId: model.Imdb.Trim(), metadataLanguage: model.MetadataLanguage);
         await dialog.ShowDialog(this);
         if (!dialog.IsAccepted || !ReferenceEquals(selectedMovie, model.SelectedMovie)) return;
         var imported = 0;

@@ -30,11 +30,15 @@ public partial class ActorEditWindow : Window
         this.profile = profile;
         Draft = ActorEditor.From(actor.ToActor());
         Draft.PortraitPreviewData = actor.PortraitPreviewData;
+        Draft.PortraitOriginalData = actor.PortraitOriginalData;
+        Draft.PortraitSourceChecked = actor.PortraitSourceChecked;
+        Draft.PortraitProfile = actor.PortraitProfile;
         DataContext = Draft;
         ChoosePhotoButton.Content = T("Datei auswählen …");
         SearchPhotoButton.Content = T("TMDB-Suche …");
         SearchPhotoButton.IsVisible = scrapers?.EnableTmdbArtwork == true;
         RefreshPortrait();
+        Opened += async (_, _) => await LoadExistingPortraitAsync();
         Closed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); };
     }
 
@@ -46,8 +50,40 @@ public partial class ActorEditWindow : Window
         if (folder is not null && path.Length > 0 && !Uri.IsWellFormedUriString(path, UriKind.Absolute))
             path = Path.Combine(folder, path);
         if (path.Length == 0) path = fallback ?? "";
-        Portrait.DataContext = path.Length > 0 || Draft.ThumbData is { Length: > 0 }
-            ? new SeriesPicture(path, Draft.PortraitPreviewData ?? Draft.ThumbData, fallback) : null;
+        var preview = Draft.PortraitProfile == profile ? Draft.PortraitPreviewData : null;
+        preview ??= profile == ArtworkProfile.Original ? Draft.ThumbData : null;
+        Portrait.DataContext = preview is { Length: > 0 } ? new SeriesPicture(path, preview, fallback) : null;
+    }
+
+    private async Task LoadExistingPortraitAsync()
+    {
+        if (Draft.PortraitProfile == profile && Draft.PortraitPreviewData is not null) return;
+        var token = lifetime.Token;
+        try
+        {
+            var previousData = Draft.ThumbData;
+            var previousPath = Draft.Thumb;
+            var bytes = Draft.PortraitOriginalData ?? Draft.ThumbData;
+            var path = Draft.Thumb;
+            var fallback = folder is null || string.IsNullOrWhiteSpace(Draft.Name) ? null
+                : Path.Combine(folder, Actor.PortraitFolder, Draft.Name.Replace(' ', '_') + ".jpg");
+            if (path.Length == 0) path = fallback ?? "";
+            else if (folder is not null && !Uri.IsWellFormedUriString(path, UriKind.Absolute)) path = Path.Combine(folder, path);
+            if (bytes is not { Length: > 0 } && File.Exists(path)) bytes = await File.ReadAllBytesAsync(path, token);
+            if (bytes is not { Length: > 0 } && fallback is not null && File.Exists(fallback)) bytes = await File.ReadAllBytesAsync(fallback, token);
+            var pending = Draft.HasPendingPortrait;
+            var picture = await ActorPortraitImages.ReadAsync(pending ? "" : path, bytes, profile, ActorPortraitImages.CheckSource(Draft, profile), token);
+            if (token.IsCancellationRequested || Draft.HasPendingPortrait != pending || picture is null
+                || !ReferenceEquals(previousData, Draft.ThumbData) || previousPath != Draft.Thumb) return;
+            if (!pending) Draft.ThumbData = picture.Bytes;
+            Draft.PortraitPreviewData = picture.Bytes;
+            if (!pending && !ReferenceEquals(picture.Bytes, picture.Source)) Draft.PortraitOriginalData = picture.Source;
+            Draft.PortraitSourceChecked = true;
+            Draft.PortraitProfile = profile;
+            RefreshPortrait();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { if (!token.IsCancellationRequested) PhotoStatus.Text = T(ex.Message); }
     }
 
     private async void ChoosePhoto(object? sender, RoutedEventArgs e)
@@ -174,6 +210,9 @@ public partial class ActorEditWindow : Window
         token.ThrowIfCancellationRequested();
         Draft.ThumbData = bytes;
         Draft.PortraitPreviewData = prepared;
+        Draft.PortraitOriginalData = null;
+        Draft.PortraitSourceChecked = true;
+        Draft.PortraitProfile = profile;
         Draft.HasPendingPortrait = true;
         RefreshPortrait();
         PhotoStatus.Text = T("Neues Darstellerbild übernommen.");

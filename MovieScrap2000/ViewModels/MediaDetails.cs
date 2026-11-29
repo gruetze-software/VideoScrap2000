@@ -6,6 +6,21 @@ namespace VideoScrap2000.ViewModels;
 
 public partial class MainViewModel
 {
+    private async Task ReconcileVideoPathAsync(MovieViewModel movie, CancellationToken token)
+    {
+        if (IsDemo) return;
+        var path = await Task.Run(() => metadata.ReconcileMovieVideoPathAsync(movie.Id, movie.FolderPath, token), token);
+        if (path is null) return;
+        movie.VideoFilePath = path;
+        if (movie.FullMovieNFO is { } nfo) nfo.FileInfo = null;
+        movie.UpdateFileFacts(MovieFileFacts.Read(movie.FolderPath, path));
+        if (ReferenceEquals(movie, SelectedMovie))
+        {
+            MediaInfo = null;
+            OnPropertyChanged(nameof(SelectionPath));
+        }
+    }
+
     [ObservableProperty] private MovieFileInfo? mediaInfo;
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task RefreshMediaInfoAsync()
@@ -15,6 +30,14 @@ public partial class MainViewModel
         await RunAsync(async token =>
         {
             Status = "Technische Mediendaten werden gelesen …";
+            try { await TechnicalDetailsLoadingTask.WaitAsync(token); }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+            await ReconcileVideoPathAsync(movie, token);
+            if (!File.Exists(movie.VideoFilePath))
+            {
+                Status = "Die bisherige Videodatei fehlt. Keine eindeutige Ersatzdatei im Filmordner gefunden. Bitte den Ordner prüfen.";
+                return;
+            }
             MovieFileInfo? info;
             try { info = await TechnicalMediaReader.ReadAsync(movie.VideoFilePath, token, reportFailure: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException

@@ -165,7 +165,7 @@
                           <Border Background="{DynamicResource SubtleBrush}" Padding="8,8">
                             <Grid ColumnDefinitions="2*,2*,72,28"><TextBlock Text="{DynamicResource LDCD1D5223F73}" FontWeight="SemiBold"/><TextBlock Grid.Column="1" Text="{DynamicResource L0038A9CF8661}" FontWeight="SemiBold"/><TextBlock Grid.Column="2" Text="ID" FontWeight="SemiBold"/></Grid>
                           </Border>
-                          <ListBox x:Name="ActorList" Grid.Row="1" ItemsSource="{Binding Actors}" SelectedItems="{Binding SelectedActors}" SelectionMode="Multiple" KeyDown="ActorListKeyDown" MaxHeight="330" Background="Transparent" BorderThickness="0">
+                          <ListBox x:Name="ActorList" Grid.Row="1" ItemsSource="{Binding Actors}" SelectedItems="{Binding SelectedActors}" views:ActorReorder.IsEnabled="{Binding CanEdit}" SelectionMode="Multiple" KeyDown="ActorListKeyDown" MaxHeight="330" Background="Transparent" BorderThickness="0">
                             <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="MinHeight" Value="30"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.Styles>
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:ActorEditor">

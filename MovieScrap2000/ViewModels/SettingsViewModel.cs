@@ -12,13 +12,17 @@ public partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> ContentLanguageOptions { get; } = MovieScrap2000.LanguagePreferences.ContentLanguages
         .Select(code => code == "System" ? Localization.Locale.T("Client-Sprache automatisch erkennen")
             : System.Globalization.CultureInfo.GetCultureInfo(code).NativeName + " (" + code + ")").ToArray();
+    public IReadOnlyList<string> ArtworkLanguageOptions { get; } = MovieScrap2000.LanguagePreferences.ContentLanguages
+        .Select(code => code == "System" ? Localization.Locale.T("Metadatensprache verwenden")
+            : System.Globalization.CultureInfo.GetCultureInfo(code).NativeName + " (" + code + ")").ToArray();
     public string InterfaceLanguageInfo => Localization.Locale.T("Die Oberfläche unterstützt Deutsch und Englisch. Andere Client-Sprachen verwenden Englisch für die Oberfläche; Metadaten und Artworks folgen weiterhin der Client-Sprache.");
     public string MetadataLanguageInfo => Localization.Locale.T("TMDB unterstützt viele ISO-639-1-Sprachen. Übersetzungen sind je nach Titel und Feld unterschiedlich vollständig. Ohne Übersetzung können Originaltexte oder leere Felder erscheinen. Texte werden nicht automatisch übersetzt.");
-    public string ArtworkLanguageInfo => Localization.Locale.T("TMDB und Fanart.tv bieten Bilder in den vorhandenen Sprachen. Die gewünschte Sprache wird zuerst angezeigt, danach sprachneutrale und andere Bilder. Bildtexte werden nicht übersetzt; Episodenbilder sind meist sprachneutral.");
+    public string ArtworkLanguageInfo => Localization.Locale.T("Automatische Auswahl: gewählte Artwork-Sprache, dann Englisch, sprachneutrale und andere Bilder. Bei automatischer Bildsprache gilt die Metadatensprache. Manuelle Auswahl: Metadatensprache, Englisch, übrige Bilder. Bildtexte werden nicht übersetzt; Episodenbilder sind meist sprachneutral.");
     public string MetadataLanguagePreview => Localization.Locale.T("Aktuelle Abfragesprache: {0}").Replace("{0}",
         MovieScrap2000.LanguagePreferences.ResolveContent(MovieScrap2000.LanguagePreferences.ContentFromIndex(MetadataLanguageIndex)));
     public string ArtworkLanguagePreview => Localization.Locale.T("Bevorzugte Bildsprache: {0}").Replace("{0}",
-        MovieScrap2000.LanguagePreferences.ResolveContent(MovieScrap2000.LanguagePreferences.ContentFromIndex(ArtworkLanguageIndex)).Split('-')[0]);
+        MovieScrap2000.LanguagePreferences.ResolveArtwork(MovieScrap2000.LanguagePreferences.ContentFromIndex(ArtworkLanguageIndex),
+            MovieScrap2000.LanguagePreferences.ContentFromIndex(MetadataLanguageIndex)).Split('-')[0]);
     public System.Collections.ObjectModel.ObservableCollection<string> MovieFolders { get; } = [];
     public System.Collections.ObjectModel.ObservableCollection<string> SeriesFolders { get; } = [];
     public string LibraryPath { get => MovieFolders.FirstOrDefault() ?? ""; set { MovieFolders.Clear(); if (!string.IsNullOrWhiteSpace(value)) MovieFolders.Add(value); } }
@@ -30,7 +34,7 @@ public partial class SettingsViewModel : ObservableObject
     public string SourcesInfo => Localization.Locale.T("Jede Quelle enthält die Unterordner deiner Filme oder Serien. Das Entfernen einer Quelle löscht keine Dateien.");
     [ObservableProperty] private int themeIndex;
     [ObservableProperty] private int languageIndex;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(MetadataLanguagePreview))] private int metadataLanguageIndex;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(MetadataLanguagePreview)), NotifyPropertyChangedFor(nameof(ArtworkLanguagePreview))] private int metadataLanguageIndex;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ArtworkLanguagePreview))] private int artworkLanguageIndex;
     [ObservableProperty] private bool useFanartBackground;
     [ObservableProperty] private int artworkOptimizationProfile;

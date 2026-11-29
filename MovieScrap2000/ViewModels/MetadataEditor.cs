@@ -116,7 +116,10 @@ public partial class MainViewModel
         nfo.Mpaa = Certification; nfo.Certification = Certification;
         nfo.Country = Split(Countries); nfo.Studios = Split(Studios); nfo.Tags = Split(Tags);
         nfo.Runtime = int.TryParse(Runtime, out var value) ? value : 0; nfo.RatingString = Rating.Replace(',', '.');
-        nfo.Actors = Actors.Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select(a => a.ToActor()).ToList();
+        nfo.Actors = Actors.Where(a => !string.IsNullOrWhiteSpace(a.Name)).Select((a, index) =>
+        {
+            var actor = a.ToActor(); actor.Order = index; return actor;
+        }).ToList();
     }
 
     public void ApplyScrapedDetails(MovieScrap2000.TMDbScraper.TMDbMovie movie)
@@ -142,7 +145,7 @@ public partial class MainViewModel
             SelectedActors.Clear(); SelectedActor = null; Actors.Clear();
             foreach (var cast in movie.Credits.Cast)
                 Actors.Add(new() { Name = cast.Name ?? "", Role = cast.Character ?? "", TmdbId = cast.Id, Order = Actors.Count,
-                    Thumb = cast.ProfilePath is { } path ? "https://image.tmdb.org/t/p/w185" + path : "" });
+                    Thumb = cast.ProfilePath is { } path ? "https://image.tmdb.org/t/p/original" + path : "" });
             if (DetailTabIndex == 1) SelectFirstDetailEntry();
         }
         Status = "TMDb-Daten übernommen. Prüfe die Angaben und speichere deine Änderungen.";
@@ -165,7 +168,6 @@ public partial class MainViewModel
             }
             if (bytes is not { Length: > 0 } && actor.Id > 0) bytes = await metadata.GetActorPictureAsync(actor.Id, cts.Token);
             if (bytes is { Length: > 0 } && metadata.GetEmptyImageBytes() is { } empty && bytes.AsSpan().SequenceEqual(empty)) bytes = null;
-            var cacheLoadedPortrait = bytes is not { Length: > 0 };
             if (bytes is not { Length: > 0 } && folder is not null)
             {
                 bytes = await Task.Run(() =>
@@ -175,18 +177,31 @@ public partial class MainViewModel
                     return path is null ? null : File.ReadAllBytes(path);
                 }, cts.Token);
             }
-            if (bytes is not { Length: > 0 } && Uri.TryCreate(actor.Thumb, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
-                bytes = await metadata.DownloadImageAsync(uri.AbsoluteUri, cts.Token);
+            if (!actor.HasPendingPortrait)
+            {
+                var portrait = await ActorPortraitImages.ReadAsync(actor.Thumb,
+                    ArtworkOptimizationProfile == (int)ArtworkProfile.Original ? actor.PortraitOriginalData ?? bytes : bytes, (ArtworkProfile)ArtworkOptimizationProfile,
+                    ActorPortraitImages.CheckSource(actor, (ArtworkProfile)ArtworkOptimizationProfile), cts.Token, async (url, token) => await metadata.DownloadImageAsync(url, token));
+                bytes = portrait?.Bytes;
+                if (portrait is not null && !ReferenceEquals(portrait.Bytes, portrait.Source)) actor.PortraitOriginalData = portrait.Source;
+                actor.PortraitSourceChecked = bytes is { Length: > 0 };
+            }
+            else if (actor.PortraitProfile != (ArtworkProfile)ArtworkOptimizationProfile && actor.ThumbData is { Length: > 0 } source)
+            {
+                bytes = await Task.Run(() => ArtworkOptimizer.Optimize(source, "actor", (ArtworkProfile)ArtworkOptimizationProfile).Bytes, cts.Token);
+                actor.PortraitPreviewData = bytes;
+            }
+            actor.PortraitProfile = (ArtworkProfile)ArtworkOptimizationProfile;
             if (bytes is not { Length: > 0 }) return;
             var preview = await ArtworkPreviewCache.Shared.AcquireAsync(actor.Thumb.Length > 0 ? actor.Thumb : $"actor:{actor.Name}",
                 240, bytes, cts.Token, retainOriginal: false);
             if (version != actorVersion || cts.IsCancellationRequested) preview?.Dispose();
             else
             {
-                if (!actor.HasPendingPortrait) actor.ThumbData = bytes;
+                if (!actor.HasPendingPortrait) { actor.ThumbData = bytes; actor.PortraitPreviewData = bytes; }
                 actorPhotoLease = preview; ActorPhoto = preview?.Image;
                 ActorPhotoResolution = preview?.Resolution ?? "";
-                if (cacheLoadedPortrait && preview is not null && actor.Id > 0 && !Actor.IsReplacementPortrait(actor.Thumb))
+                if (preview is not null && actor.Id > 0 && !actor.HasPendingPortrait && !Actor.IsReplacementPortrait(actor.Thumb))
                     await metadata.UpdateActorThumbExternalAsync(actor.Id, bytes, cts.Token);
             }
         }
@@ -242,6 +257,9 @@ public partial class ActorEditor : ObservableObject
     public int Id { get; set; }
     public bool HasPendingPortrait { get; set; }
     internal byte[]? PortraitPreviewData { get; set; }
+    internal byte[]? PortraitOriginalData { get; set; }
+    internal bool PortraitSourceChecked { get; set; }
+    internal ArtworkProfile? PortraitProfile { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoPicture))]
     private byte[]? thumbData;
@@ -254,7 +272,7 @@ public partial class ActorEditor : ObservableObject
     [ObservableProperty] private int order;
     [ObservableProperty] private int? tmdbId;
     public static ActorEditor From(Actor actor) => new() { Id = actor.Id, Name = actor.Name, Role = actor.Role ?? "", Thumb = actor.Thumb ?? "", Order = actor.Order, TmdbId = actor.TmdbId, ThumbData = actor.ThumbData, HasPendingPortrait = actor.HasPendingPortrait };
-    public Actor ToActor() => new() { Id = Id, Name = Name.Trim(), Role = Role, Thumb = Thumb, Order = Order, TmdbId = TmdbId, ThumbData = ThumbData, HasPendingPortrait = HasPendingPortrait };
+    public Actor ToActor() => new() { Id = Id, Name = Name.Trim(), Role = Role, Thumb = Thumb, Order = Order, TmdbId = TmdbId, ThumbData = HasPendingPortrait ? ThumbData : PortraitOriginalData ?? ThumbData, HasPendingPortrait = HasPendingPortrait };
 
     internal void ApplyDraft(ActorEditor draft)
     {
@@ -264,6 +282,9 @@ public partial class ActorEditor : ObservableObject
         Thumb = draft.Thumb;
         ThumbData = draft.ThumbData;
         PortraitPreviewData = draft.PortraitPreviewData;
+        PortraitOriginalData = draft.PortraitOriginalData;
         HasPendingPortrait = draft.HasPendingPortrait;
+        PortraitSourceChecked = draft.PortraitSourceChecked;
+        PortraitProfile = draft.PortraitProfile;
     }
 }

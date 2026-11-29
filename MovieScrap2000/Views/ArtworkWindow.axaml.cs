@@ -19,6 +19,7 @@ public partial class ArtworkWindow : Window
     private readonly string? imdbId;
     private IReadOnlyList<TvdbArtwork>? tvdbMovieImages;
     private readonly string language;
+    private readonly string selectionLanguage;
     private readonly IReadOnlySet<string>? automaticTypes;
     private readonly int? tvdbId;
     private readonly int? season;
@@ -38,12 +39,13 @@ public partial class ArtworkWindow : Window
     public ArtworkWindow() : this(0) { }
     public ArtworkWindow(int tmdbId, string type = ImageTypes.Poster, TMDbScraperManager? scraper = null, string language = "de-DE",
         IReadOnlySet<string>? automaticTypes = null, int? tvdbId = null, int? season = null, string? imdbId = null,
-        bool person = false)
+        bool person = false, string? metadataLanguage = null)
     {
         InitializeComponent();
         this.tmdbId = tmdbId;
         this.imdbId = imdbId;
         this.language = language;
+        selectionLanguage = metadataLanguage ?? language;
         this.automaticTypes = automaticTypes;
         this.tvdbId = tvdbId;
         this.season = season;

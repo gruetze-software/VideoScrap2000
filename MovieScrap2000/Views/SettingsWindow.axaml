@@ -20,7 +20,7 @@
           <TextBlock Text="{Binding MetadataLanguagePreview}" Classes="secondary" FontSize="12"/>
           <TextBlock Text="{Binding MetadataLanguageInfo}" Classes="secondary" TextWrapping="Wrap" FontSize="12"/>
           <TextBlock Text="{DynamicResource LE36AE5179B38}" Classes="label"/>
-          <ComboBox ItemsSource="{Binding ContentLanguageOptions}" SelectedIndex="{Binding ArtworkLanguageIndex}" HorizontalAlignment="Stretch" MaxDropDownHeight="320"/>
+          <ComboBox ItemsSource="{Binding ArtworkLanguageOptions}" SelectedIndex="{Binding ArtworkLanguageIndex}" HorizontalAlignment="Stretch" MaxDropDownHeight="320"/>
           <TextBlock Text="{Binding ArtworkLanguagePreview}" Classes="secondary" FontSize="12"/>
           <TextBlock Text="{Binding ArtworkLanguageInfo}" Classes="secondary" TextWrapping="Wrap" FontSize="12"/>
           </StackPanel></Expander>

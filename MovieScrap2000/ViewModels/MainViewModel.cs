@@ -48,7 +48,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public int ArtworkOptimizationProfile => Math.Clamp(settings.ArtworkOptimizationProfile, 0, 2);
     public int TabPosition => Math.Clamp(settings.TabPosition, 0, 2);
     public string MetadataLanguage => LanguagePreferences.ResolveContent(settings.MetadataLanguage);
-    public string ArtworkLanguage => LanguagePreferences.ResolveContent(settings.ArtworkLanguage);
+    public string ArtworkLanguage => LanguagePreferences.ResolveArtwork(settings.ArtworkLanguage, settings.MetadataLanguage);
     public ScraperSettings Scrapers => settings.Scrapers;
     partial void OnStatusChanged(string value)
     {
@@ -201,7 +201,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         settings.MetadataLanguage = LanguagePreferences.ContentFromIndex(metadataLanguage);
         settings.ArtworkLanguage = LanguagePreferences.ContentFromIndex(artworkLanguage);
         settings.UseFanartBackground = useFanartBackground;
+        var portraitProfileChanged = settings.ArtworkOptimizationProfile != Math.Clamp(artworkOptimizationProfile, 0, 2);
         settings.ArtworkOptimizationProfile = Math.Clamp(artworkOptimizationProfile, 0, 2);
+        if (portraitProfileChanged)
+        {
+            foreach (var actor in Actors.Concat(Series.ShowEditor?.Actors.AsEnumerable() ?? [])) actor.PortraitSourceChecked = false;
+            RefreshActorPreview();
+            Series.RefreshActorPreview();
+        }
         if (tabPosition.HasValue) settings.TabPosition = Math.Clamp(tabPosition.Value, 0, 2);
         OnPropertyChanged(nameof(TabPosition));
         Series.RefreshTabPosition();
@@ -399,6 +406,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             await Task.Run(() => movie.LoadFullDetailsAsync(metadata), token);
+            await ReconcileVideoPathAsync(movie, token);
             if (version != selectionVersion) return;
             var nfo = movie.FullMovieNFO ?? new Movie { Title = movie.Title, Year = movie.Year, Plot = movie.Plot };
             movie.FullMovieNFO = nfo;
@@ -511,6 +519,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var nfo = movie.FullMovieNFO!;
         try { await TechnicalDetailsLoadingTask.WaitAsync(token); }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+        await ReconcileVideoPathAsync(movie, token);
         if (!TechnicalMediaReader.HasVideoDetails(nfo.FileInfo))
         {
             var info = await TechnicalMediaReader.ReadAsync(movie.VideoFilePath, token);
@@ -639,6 +648,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
     public void Dispose()
     {
+        Series.CancelActorPreview();
         operation?.Cancel();
         imageLoading?.Cancel(); selectionVersion++;
         factsLoading?.Cancel();
