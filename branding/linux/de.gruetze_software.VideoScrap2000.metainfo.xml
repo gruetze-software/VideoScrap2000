@@ -68,6 +68,9 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.5.2" type="stable" date="2026-11-29">
+      <description><p>Correct cast portrait download sizes and allow reordering movie and TV show cast members by drag and drop.</p></description>
+    </release>
     <release version="1.5.1" type="stable" date="2026-11-24">
       <description>
         <p>Move director and age certification to the movie header, add IMDb and TMDb links, remove automatic startup scanning and simplify Flatpak packaging.</p>
