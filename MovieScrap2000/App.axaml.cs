@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using MovieScrap2000;
 using VideoScrap2000.Localization;
 using VideoScrap2000.Views;
 namespace VideoScrap2000;
@@ -16,10 +18,35 @@ public partial class App : Application
     }
     public override void OnFrameworkInitializationCompleted()
     {
+        // async void event handlers otherwise terminate the process without any feedback.
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            var recoverable = IsRecoverable(e.Exception);
+            TryLogUiError(e.Exception, recoverable);
+            // Only known transient failures are contained. Anything else stays fatal, with a
+            // log entry, so a corrupted application state cannot pass unnoticed.
+            e.Handled = recoverable;
+        };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = desktop.Args?.Contains("--demo", StringComparer.OrdinalIgnoreCase) == true
                 ? new MainWindow(DemoLibrary.CreateModel(), true) : new MainWindow();
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static bool IsRecoverable(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or HttpRequestException
+            or TimeoutException or OperationCanceledException or InvalidDataException;
+
+    private static void TryLogUiError(Exception exception, bool recoverable)
+    {
+        try
+        {
+            var log = Path.Combine(Utils.GetOptionsPath(), "ui-error.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+            File.AppendAllText(log, $"[{DateTimeOffset.Now:O}] {(recoverable ? "handled" : "fatal")}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch { /* The original UI error must remain visible if logging fails. */ }
+        System.Diagnostics.Trace.WriteLine(exception);
     }
 
     private NativeMenu CreateMacMenu()

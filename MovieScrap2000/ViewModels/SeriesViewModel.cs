@@ -207,7 +207,15 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
         var row = show.Episodes.FirstOrDefault(episode => comparer.Equals(episode.Episode.VideoPath, file));
         if (row is null)
         {
-            row = new(await Task.Run(() => SeriesLibrary.ReadEpisode(file)));
+            SeriesEpisodeRow created;
+            try { created = new(await Task.Run(() => SeriesLibrary.ReadEpisode(file))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                or System.Xml.XmlException or System.Text.DecoderFallbackException)
+            {
+                main.Status = $"Episode konnte nicht gelesen werden: {ex.Message}";
+                return;
+            }
+            row = created;
             show.Episodes.Add(row);
         }
         if (!ReferenceEquals(show, SelectedShow)) return;

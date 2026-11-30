@@ -40,7 +40,7 @@ public partial class AboutWindow : Window
             }
             else UpdateStatus.Text = T("VideoScrap 2000 ist auf dem neuesten Stand.");
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException or OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException or InvalidDataException or OperationCanceledException)
         {
             if (!token.IsCancellationRequested) UpdateStatus.Text = T("Die Update-Prüfung ist fehlgeschlagen.");
         }

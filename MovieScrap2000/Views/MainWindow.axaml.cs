@@ -82,10 +82,13 @@ public partial class MainWindow : Window
             progressWindow?.Close();
             return;
         }
+        // A second modal progress window must never stack on the existing one.
+        if (progressWindow is not null) return;
 
         var dialog = new LibraryProgressWindow { DataContext = model };
         progressWindow = dialog;
         try { await dialog.ShowDialog(this); }
+        catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
         finally { if (ReferenceEquals(progressWindow, dialog)) progressWindow = null; }
     }
     private static void ApplyTheme(string theme)

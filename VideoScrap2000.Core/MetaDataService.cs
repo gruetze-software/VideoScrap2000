@@ -692,13 +692,16 @@ public class MetadataService : IDisposable
 			nfoFileName = "movie.nfo";
 		}
 		string nfoFilePath = Path.Combine(folderPath, nfoFileName);
-		try
+		if (File.Exists(nfoFilePath))
 		{
-			nfoModifiedTimestamp = new FileInfo(nfoFilePath).LastWriteTimeUtc.Ticks;
-		}
-		catch
-		{ /* Datei nicht gefunden / Fehler, setze auf 0 oder lade alten Wert.
+			try
+			{
+				nfoModifiedTimestamp = new FileInfo(nfoFilePath).LastWriteTimeUtc.Ticks;
+			}
+			catch
+			{ /* Datei nicht gefunden / Fehler, setze auf 0 oder lade alten Wert.
              * Hier ignorieren wir den Fehler und verwenden den NFO-Wert aus der Transaktion. */
+			}
 		}
 
 		// IDs

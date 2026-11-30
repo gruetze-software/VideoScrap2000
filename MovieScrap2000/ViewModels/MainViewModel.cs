@@ -185,6 +185,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public void ApplySettings(IEnumerable<string> movies, IEnumerable<string> series, int theme, int language = 0, int metadataLanguage = 0, int artworkLanguage = 0, bool useFanartBackground = false, int artworkOptimizationProfile = 0, ScraperSettings? scrapers = null, int? tabPosition = null)
     {
+        var previousLanguage = settings.Language;
         var scraperDraft = (scrapers ?? settings.Scrapers).Copy();
         scraperDraft.Normalize();
         settings.Scrapers = scraperDraft;
@@ -216,7 +217,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         UseFanartBackground = useFanartBackground;
         LanguageIndex = language; MetadataLanguageIndex = metadataLanguage; ArtworkLanguageIndex = artworkLanguage;
         Locale.Apply(settings.Language);
-        foreach (var movie in allMovies) if (movie.FileFacts is { } facts) movie.UpdateFileFacts(facts);
+        // Only a language change needs the translated status labels refreshed; every other
+        // setting left the labels untouched but previously raised needless notifications.
+        if (!string.Equals(previousLanguage, settings.Language, StringComparison.Ordinal))
+            foreach (var movie in allMovies) if (movie.FileFacts is { } facts) movie.UpdateFileFacts(facts);
         foreach (var property in new[] { nameof(CountLabel), nameof(EmptyTitle), nameof(EmptyDescription), nameof(MetadataLanguage), nameof(ArtworkLanguage) }) OnPropertyChanged(property);
         TechnicalDetails = Locale.T(TechnicalDetails);
         LibraryPath = settings.LibraryPath;
@@ -352,10 +356,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ScanProgressText = Locale.T($"{0} von {loadedMovies.Count} Einträgen vorbereitet");
             ScanFolder = "";
         }
-        await Parallel.ForEachAsync(loadedMovies, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, async (movie, token) =>
+        // Read file facts in parallel, but publish them on the caller's (UI) thread:
+        // PropertyChanged from worker threads can break Avalonia bindings.
+        var factsByIndex = new MovieFileFacts[loadedMovies.Count];
+        await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, async (index, token) =>
         {
-            var facts = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
-            movie.UpdateFileFacts(facts);
+            var movie = loadedMovies[index];
+            factsByIndex[index] = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
             if (reportProgress)
             {
                 lock (progressLock)
@@ -371,6 +378,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
         });
         cancellationToken.ThrowIfCancellationRequested();
+        void PublishFileFacts()
+        {
+            for (var index = 0; index < loadedMovies.Count; index++) loadedMovies[index].UpdateFileFacts(factsByIndex[index]);
+        }
+        // All callers reload from the UI thread; the dispatcher branch guards future callers
+        // that might reload from a background thread.
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) PublishFileFacts();
+        else await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(PublishFileFacts);
         allMovies = loadedMovies;
         foreach (var group in loadedMovies.GroupBy(m => (m.Title.ToUpperInvariant(), m.Year)).Where(g => g.Count() > 1))
         {
