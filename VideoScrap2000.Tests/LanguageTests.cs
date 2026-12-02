@@ -100,6 +100,18 @@ public class LanguageTests
         }
         finally { window.Close(); }
     }
+
+    [AvaloniaTheory]
+    [InlineData("en", "Could not select episode: {0}", "Could not select episode: Boom")]
+    [InlineData("de", "Episode konnte nicht ausgewählt werden: {0}", "Episode konnte nicht ausgewählt werden: Boom")]
+    public void SeriesPickerErrorStatusMessagesResolvePerLanguage(string language, string pattern, string expected)
+    {
+        using var model = new MainViewModel(settings: new AppSettings { Language = language });
+        var series = new SeriesViewModel(model);
+        series.ReportStatus(Locale.T(string.Format(pattern, "Boom")));
+        Assert.Equal(expected, model.Status);
+    }
+
     [AvaloniaFact]
     public void ExistingWindowLabelsChangeWhenLanguageChanges()
     {

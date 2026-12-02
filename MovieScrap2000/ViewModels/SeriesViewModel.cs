@@ -193,6 +193,8 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
         RefreshArtworkPreviews();
     }
 
+    internal void ReportStatus(string message) => main.Status = message;
+
     public async Task AddEpisodeAsync(string file)
     {
         if (SelectedShow is not { } show) return;

@@ -43,15 +43,21 @@ public partial class SeriesView : UserControl
     private async void AddEpisode(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SeriesViewModel { SelectedShow: { } show } model || TopLevel.GetTopLevel(this) is not { } owner) return;
-        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = Locale.T("Episode hinzufügen"),
-            SuggestedStartLocation = await owner.StorageProvider.TryGetFolderFromPathAsync(show.Show.FolderPath),
-            FileTypeFilter = [new FilePickerFileType(Locale.T("Videodateien")) { Patterns = MovieManager.VideoExtensions.Select(extension => "*" + extension).ToArray() }],
-            AllowMultiple = false
-        });
-        if (ReferenceEquals(show, model.SelectedShow) && files.FirstOrDefault()?.TryGetLocalPath() is { } file)
-            await model.AddEpisodeAsync(file);
+            var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Locale.T("Episode hinzufügen"),
+                SuggestedStartLocation = await owner.StorageProvider.TryGetFolderFromPathAsync(show.Show.FolderPath),
+                FileTypeFilter = [new FilePickerFileType(Locale.T("Videodateien")) { Patterns = MovieManager.VideoExtensions.Select(extension => "*" + extension).ToArray() }], AllowMultiple = false
+            });
+            if (ReferenceEquals(show, model.SelectedShow) && files.FirstOrDefault()?.TryGetLocalPath() is { } file)
+                await model.AddEpisodeAsync(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            model.ReportStatus(Locale.T($"Episode konnte nicht ausgewählt werden: {ex.Message}"));
+        }
     }
 
     private async void SearchShow(object? sender, RoutedEventArgs e)

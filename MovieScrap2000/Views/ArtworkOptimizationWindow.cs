@@ -59,8 +59,15 @@ internal sealed class ArtworkOptimizationWindow : Window
         apply.Classes.Add("primary"); buttons.Children.Add(cancel); buttons.Children.Add(apply); Add(root, buttons, 6);
         browse.Click += async (_, _) =>
         {
-            var selection = await StorageProvider.OpenFolderPickerAsync(new() { Title = T("Ordner auswählen"), AllowMultiple = false });
-            if (selection.FirstOrDefault()?.TryGetLocalPath() is { } path) folder.Text = path;
+            try
+            {
+                var selection = await StorageProvider.OpenFolderPickerAsync(new() { Title = T("Ordner auswählen"), AllowMultiple = false });
+                if (selection.FirstOrDefault()?.TryGetLocalPath() is { } path) folder.Text = path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                status.Text = T($"Ordner konnte nicht ausgewählt werden: {ex.Message}");
+            }
         };
         folder.TextChanged += (_, _) => Reset();
         profile.SelectionChanged += (_, _) => Reset();
