@@ -112,6 +112,31 @@ public class LanguageTests
         Assert.Equal(expected, model.Status);
     }
 
+    [AvaloniaTheory]
+    [InlineData("en", "Could not select folder: {0}", "Could not select folder: Boom")]
+    [InlineData("de", "Ordner konnte nicht ausgewählt werden: {0}", "Ordner konnte nicht ausgewählt werden: Boom")]
+    public void ArtworkPickerErrorStatusMessagesResolvePerLanguage(string language, string pattern, string expected)
+    {
+        using var model = new MainViewModel(settings: new AppSettings { Language = language });
+        var series = new SeriesViewModel(model);
+        series.ReportStatus(Locale.T(string.Format(pattern, "Boom")));
+        Assert.Equal(expected, model.Status);
+    }
+
+    [AvaloniaFact]
+    public void PickerErrorStatusMessagesUseExceptionDetailsForBothPickerFlows()
+    {
+        using var model = new MainViewModel(settings: new AppSettings { Language = "de" });
+        var series = new SeriesViewModel(model);
+        foreach (var exception in new Exception[] { new IOException("Demo Fehler"), new UnauthorizedAccessException("Demo Fehler") })
+        {
+            series.ReportStatus(Locale.T($"Episode konnte nicht ausgewählt werden: {exception.Message}"));
+            Assert.Equal("Episode konnte nicht ausgewählt werden: Demo Fehler", model.Status);
+            series.ReportStatus(Locale.T($"Ordner konnte nicht ausgewählt werden: {exception.Message}"));
+            Assert.Equal("Ordner konnte nicht ausgewählt werden: Demo Fehler", model.Status);
+        }
+    }
+
     [AvaloniaFact]
     public void ExistingWindowLabelsChangeWhenLanguageChanges()
     {
