@@ -331,6 +331,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EmptyDescription));
     }
 
+    /// <summary>
+    /// Reloads the movie list. Must be called from the UI thread because the final
+    /// <see cref="Filter"/> updates the bound <see cref="Movies"/> collection; only the
+    /// file-fact publication is marshalled to the dispatcher.
+    /// </summary>
     public async Task ReloadAsync(CancellationToken cancellationToken = default, bool reportProgress = false)
     {
         var id = SelectedMovie?.Id;
@@ -359,10 +364,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Read file facts in parallel, but publish them on the caller's (UI) thread:
         // PropertyChanged from worker threads can break Avalonia bindings.
         var factsByIndex = new MovieFileFacts[loadedMovies.Count];
-        await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, async (index, token) =>
+        await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, (index, _) =>
         {
             var movie = loadedMovies[index];
-            factsByIndex[index] = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
+            // Parallel.ForAsync already runs this body on worker threads; an extra Task.Run
+            // would only add a redundant thread hop for the blocking file read.
+            factsByIndex[index] = MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath);
             if (reportProgress)
             {
                 lock (progressLock)
@@ -376,14 +383,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     });
                 }
             }
+            return ValueTask.CompletedTask;
         });
         cancellationToken.ThrowIfCancellationRequested();
         void PublishFileFacts()
         {
             for (var index = 0; index < loadedMovies.Count; index++) loadedMovies[index].UpdateFileFacts(factsByIndex[index]);
         }
-        // All callers reload from the UI thread; the dispatcher branch guards future callers
-        // that might reload from a background thread.
+        // Only the fact publication is marshalled. ReloadAsync itself must still run on the
+        // UI thread because Filter updates Movies; all current callers do.
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) PublishFileFacts();
         else await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(PublishFileFacts);
         allMovies = loadedMovies;

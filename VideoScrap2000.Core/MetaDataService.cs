@@ -680,7 +680,7 @@ public class MetadataService : IDisposable
 		// JSON muss serialisiert werden
 		string? nfoJsonSerialized = NfoSerializer.Serialize(nfo);
 
-		// NFO-Modifiziert-Zeitstempel (Falls die NFO-Datei existiert, sonst DB-Wert beibehalten)
+		// NFO-Modifiziert-Zeitstempel. Fehlt die Datei, liefert FileInfo 1601-01-01; der DB-Wert bleibt nicht erhalten.
 		long nfoModifiedTimestamp = 0;
 		// Annahme: Die NFO ist immer movie.nfo oder der Name des Videos.
 		string videoFileNameWithoutExtension = Path.GetFileNameWithoutExtension(videoFilePath);
@@ -692,16 +692,12 @@ public class MetadataService : IDisposable
 			nfoFileName = "movie.nfo";
 		}
 		string nfoFilePath = Path.Combine(folderPath, nfoFileName);
-		if (File.Exists(nfoFilePath))
+		try
 		{
-			try
-			{
-				nfoModifiedTimestamp = new FileInfo(nfoFilePath).LastWriteTimeUtc.Ticks;
-			}
-			catch
-			{ /* Datei nicht gefunden / Fehler, setze auf 0 oder lade alten Wert.
-             * Hier ignorieren wir den Fehler und verwenden den NFO-Wert aus der Transaktion. */
-			}
+			nfoModifiedTimestamp = new FileInfo(nfoFilePath).LastWriteTimeUtc.Ticks;
+		}
+		catch
+		{ /* Lesefehler: Der Zeitstempel bleibt 0. */
 		}
 
 		// IDs

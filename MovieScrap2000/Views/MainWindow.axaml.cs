@@ -79,7 +79,11 @@ public partial class MainWindow : Window
         if (e.PropertyName != nameof(MainViewModel.IsBusy) || !IsVisible) return;
         if (!model.IsBusy)
         {
-            progressWindow?.Close();
+            // Clear the slot before closing so a new operation can open its own dialog
+            // while the previous one is still finishing its Close().
+            var closing = progressWindow;
+            progressWindow = null;
+            closing?.Close();
             return;
         }
         // A second modal progress window must never stack on the existing one.
@@ -87,8 +91,8 @@ public partial class MainWindow : Window
 
         var dialog = new LibraryProgressWindow { DataContext = model };
         progressWindow = dialog;
+        // No catch here: unexpected dialog failures must stay fatal; the slot is still reset.
         try { await dialog.ShowDialog(this); }
-        catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
         finally { if (ReferenceEquals(progressWindow, dialog)) progressWindow = null; }
     }
     private static void ApplyTheme(string theme)

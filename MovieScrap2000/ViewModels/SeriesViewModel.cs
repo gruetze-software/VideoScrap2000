@@ -212,7 +212,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                 or System.Xml.XmlException or System.Text.DecoderFallbackException)
             {
-                main.Status = $"Episode konnte nicht gelesen werden: {ex.Message}";
+                main.Status = Locale.T($"Episode konnte nicht gelesen werden: {ex.Message}");
                 return;
             }
             row = created;

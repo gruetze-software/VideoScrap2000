@@ -34,7 +34,8 @@ public sealed class SettingsRefreshTests
         {
             Locale.Apply(previousLanguage);
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            Directory.Delete(root, true);
+            try { Directory.Delete(root, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 }

@@ -21,11 +21,9 @@ public partial class App : Application
         // async void event handlers otherwise terminate the process without any feedback.
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
-            var recoverable = IsRecoverable(e.Exception);
-            TryLogUiError(e.Exception, recoverable);
-            // Only known transient failures are contained. Anything else stays fatal, with a
-            // log entry, so a corrupted application state cannot pass unnoticed.
-            e.Handled = recoverable;
+            // No blanket recovery: unexpected errors stay fatal so an inconsistent application
+            // state cannot pass unnoticed. Expected failures are handled by their event handlers.
+            TryLogUiError(e.Exception);
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.MainWindow = desktop.Args?.Contains("--demo", StringComparer.OrdinalIgnoreCase) == true
@@ -33,17 +31,19 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static bool IsRecoverable(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or HttpRequestException
-            or TimeoutException or OperationCanceledException or InvalidDataException;
+    private const long MaxUiErrorLogBytes = 5 * 1024 * 1024;
 
-    private static void TryLogUiError(Exception exception, bool recoverable)
+    private static void TryLogUiError(Exception exception)
     {
         try
         {
             var log = Path.Combine(Utils.GetOptionsPath(), "ui-error.log");
             Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-            File.AppendAllText(log, $"[{DateTimeOffset.Now:O}] {(recoverable ? "handled" : "fatal")}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
+            var entry = $"[{DateTimeOffset.Now:O}] {exception}{Environment.NewLine}{Environment.NewLine}";
+            var info = new FileInfo(log);
+            if (info.Exists && info.Length + System.Text.Encoding.UTF8.GetByteCount(entry) > MaxUiErrorLogBytes)
+                File.Delete(log);
+            File.AppendAllText(log, entry);
         }
         catch { /* The original UI error must remain visible if logging fails. */ }
         System.Diagnostics.Trace.WriteLine(exception);

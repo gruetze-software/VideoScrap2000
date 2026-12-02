@@ -78,6 +78,28 @@ public class LayoutTests
     }
 
     [AvaloniaFact]
+    public async Task ConsecutiveBusyOperationsOpenAFreshProgressDialog()
+    {
+        using var model = new MainViewModel(settings: new AppSettings { Language = "de" });
+        var window = new MainWindow(model, initialize: false);
+        window.Show();
+        try
+        {
+            for (var run = 0; run < 2; run++)
+            {
+                var gate = new TaskCompletionSource();
+                var operation = model.RunAsync(async _ => await gate.Task, reloadAfterCancellation: false);
+                Assert.IsType<LibraryProgressWindow>(Assert.Single(window.OwnedWindows));
+                gate.SetResult();
+                await operation.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert.Empty(window.OwnedWindows);
+                Assert.False(model.IsBusy);
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task UnreachableMovieFolderKeepsCachedDetailsAndStopsImageLoading()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);

@@ -189,6 +189,7 @@
   "Dateistatus konnte nicht geladen werden: {0}": "Could not load file status: {0}",
   "Bild nicht lesbar: {0}": "Cannot read image: {0}",
   "Film konnte nicht geladen werden: {0}": "Could not load movie: {0}",
+  "Episode konnte nicht gelesen werden: {0}": "Could not read episode: {0}",
   "Bitte wähle einen erreichbaren Filmordner aus.": "Please choose an accessible movie folder.",
   "Filmsammlung wird eingelesen …": "Scanning movie library …",
   "Scan abgeschlossen. {0} Filme in deiner Sammlung.": "Scan complete. {0} movies in your library.",
