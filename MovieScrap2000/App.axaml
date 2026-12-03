@@ -1,4 +1,4 @@
-<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="using:VideoScrap2000.Localization" x:Class="VideoScrap2000.App" Name="VideoScrap 2000" RequestedThemeVariant="Default">
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="using:VideoScrap2000.Localization" xmlns:ui="using:VideoScrap2000.Controls" x:Class="VideoScrap2000.App" Name="VideoScrap 2000" RequestedThemeVariant="Default">
   <Application.Resources>
     <ResourceDictionary>
       <loc:TranslateConverter x:Key="Translate"/>
@@ -12,6 +12,9 @@
           <SolidColorBrush x:Key="AccentBrush" Color="#216F69"/>
           <SolidColorBrush x:Key="MissingMetadataBrush" Color="#19733B"/>
           <SolidColorBrush x:Key="UnavailableMovieBrush" Color="#A62335"/>
+          <SolidColorBrush x:Key="AboutBackground" Color="#F4F6F7"/>
+          <SolidColorBrush x:Key="SettingsBackground" Color="#F4F6F7"/>
+          <SolidColorBrush x:Key="SettingsCard" Color="#FFFFFF"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="PageBrush" Color="#151C21"/>
@@ -22,6 +25,9 @@
           <SolidColorBrush x:Key="AccentBrush" Color="#68CBBE"/>
           <SolidColorBrush x:Key="MissingMetadataBrush" Color="#83E3A1"/>
           <SolidColorBrush x:Key="UnavailableMovieBrush" Color="#FF9AA6"/>
+          <SolidColorBrush x:Key="AboutBackground" Color="#151C21"/>
+          <SolidColorBrush x:Key="SettingsBackground" Color="#151C21"/>
+          <SolidColorBrush x:Key="SettingsCard" Color="#202A30"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -38,6 +44,16 @@
     <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource PageBrush}"/></Style>
     <Style Selector="Button"><Setter Property="CornerRadius" Value="7"/><Setter Property="Padding" Value="14,9"/><Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
     <Style Selector="Button.primary"><Setter Property="Background" Value="#216F69"/><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.coffee">
+        <Setter Property="ContentTemplate">
+            <DataTemplate x:DataType="x:String">
+                <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Path Width="16" Height="16" Stretch="Uniform" Data="{Binding $parent[Button].(ui:ButtonIcons.Icon)}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" Foreground="{ReflectionBinding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </StackPanel>
+            </DataTemplate>
+        </Setter>
+    </Style>
     <Style Selector="TextBlock.secondary"><Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}"/></Style>
     <Style Selector="TextBlock.actorWithoutPicture"><Setter Property="FontStyle" Value="Italic"/></Style>
     <Style Selector="TextBlock.missing"><Setter Property="Foreground" Value="{DynamicResource MissingMetadataBrush}"/></Style>

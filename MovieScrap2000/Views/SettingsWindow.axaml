@@ -1,8 +1,30 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:VideoScrap2000.ViewModels"
-        x:Class="VideoScrap2000.Views.SettingsWindow" x:DataType="vm:SettingsViewModel" Title="{DynamicResource LF5750A5D7231}" Width="680" Height="570" MinWidth="520" MinHeight="460" WindowStartupLocation="CenterOwner">
-  <Grid Margin="24" RowDefinitions="*,Auto">
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="12">
+        x:Class="VideoScrap2000.Views.SettingsWindow" x:DataType="vm:SettingsViewModel" Title="{DynamicResource LF5750A5D7231}" Icon="/Assets/videoscrap-2000.png" Background="{DynamicResource SettingsBackground}" Width="620" Height="740" MinWidth="520" MinHeight="520" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="SettingsBackground" Color="#F4F6F7"/>
+          <SolidColorBrush x:Key="SettingsCard" Color="#FFFFFF"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="SettingsBackground" Color="#151C21"/>
+          <SolidColorBrush x:Key="SettingsCard" Color="#202A30"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.Styles>
+    <Style Selector="ComboBox"><Setter Property="HorizontalAlignment" Value="Stretch"/></Style>
+    <Style Selector="TextBlock.hint"><Setter Property="FontSize" Value="12"/><Setter Property="Opacity" Value="0.7"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="28">
+    <StackPanel Spacing="8" Margin="0,0,22,20">
+      <TextBlock Text="{DynamicResource LF5750A5D7231}" FontSize="25" FontWeight="SemiBold"/>
+      <TextBlock Text="{DynamicResource SettingsHelp}" Classes="hint"/>
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="18" Margin="0,0,22,4">
         <Border Classes="card" Padding="18"><StackPanel Spacing="8">
           <TextBlock Text="{Binding DemoTitle}" FontSize="17" FontWeight="SemiBold"/>
           <TextBlock Text="{Binding DemoDescription}" Classes="secondary" TextWrapping="Wrap"/>
@@ -56,6 +78,6 @@
         <Button Content="{Binding ScrapersTitle}" Click="ConfigureScrapers" HorizontalAlignment="Stretch"/>
       </StackPanel>
     </ScrollViewer>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,18,0,0"><Button Content="{DynamicResource LF7FF1178AF20}" IsCancel="True" Click="Cancel"/><Button Content="{DynamicResource LF6B2FF39F540}" Classes="primary" IsDefault="True" Click="Save"/></StackPanel>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0"><Button Content="{DynamicResource LF7FF1178AF20}" IsCancel="True" Click="Cancel" MinWidth="110" Padding="18,9"/><Button Content="{DynamicResource LF6B2FF39F540}" Classes="primary" IsDefault="True" Click="Save" MinWidth="110" Padding="18,9"/></StackPanel>
   </Grid>
 </Window>

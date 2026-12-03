@@ -19,7 +19,7 @@
           <StackPanel Orientation="Horizontal" Spacing="10">
             <TextBlock Text="VideoScrap 2000" FontSize="27" FontWeight="SemiBold"/>
             <Button x:Name="VersionButton" Content="{Binding Version}" Click="CheckUpdatesFromVersion" IsEnabled="{Binding !IsBusy}"
-                    Background="{DynamicResource SubtleBrush}" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" FontSize="12"/>
+                    Background="{DynamicResource SubtleBrush}" VerticalAlignment="Center" FontSize="12"/>
             <Border IsVisible="{Binding IsDemo}" Background="{DynamicResource SubtleBrush}" CornerRadius="5" Padding="8,3" VerticalAlignment="Center"><TextBlock Text="{Binding DemoLabel}" FontSize="12"/></Border>
           </StackPanel>
           <TextBlock Text="{DynamicResource LFC451D627D21}" Classes="secondary" FontSize="13"/>
