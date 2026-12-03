@@ -133,7 +133,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         metadataLanguageIndex = LanguagePreferences.ContentToIndex(this.settings.MetadataLanguage);
         artworkLanguageIndex = LanguagePreferences.ContentToIndex(this.settings.ArtworkLanguage);
         useFanartBackground = this.settings.UseFanartBackground;
-        Locale.Apply(this.settings.Language);
+        appliedInterfaceLanguage = this.settings.Language;
+        Locale.Apply(appliedInterfaceLanguage);
         status = Locale.T(status);
         libraryPath = this.settings.LibraryPath;
         seriesPath = this.settings.SeriesPath;
@@ -175,17 +176,36 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<string> MovieFolders => LibrarySources.Normalize(settings.MovieFolders ?? [LibraryPath]);
     public IReadOnlyList<string> SeriesFolders => LibrarySources.Normalize(settings.SeriesFolders ?? [SeriesPath]);
     partial void OnUseFanartBackgroundChanged(bool value) => Series.RefreshAppearance();
+    internal static string ThemeFromIndex(int value) => value switch { 1 => "Light", 2 => "Dark", _ => "System" };
+
     partial void OnThemeIndexChanged(int value)
     {
-        settings.Theme = value switch { 1 => "Light", 2 => "Dark", _ => "System" };
+        settings.Theme = ThemeFromIndex(value);
         ThemeRequested?.Invoke(settings.Theme);
     }
+
+    private string appliedInterfaceLanguage;
+
+    internal void ApplyInterfaceLanguage(string preference)
+    {
+        var wasEnglish = Locale.IsEnglish;
+        Locale.Apply(preference);
+        if (appliedInterfaceLanguage == preference && wasEnglish == Locale.IsEnglish) return;
+
+        appliedInterfaceLanguage = preference;
+        foreach (var movie in allMovies) if (movie.FileFacts is { } facts) movie.UpdateFileFacts(facts);
+        OnPropertyChanged(nameof(CountLabel));
+        OnPropertyChanged(nameof(EmptyTitle));
+        OnPropertyChanged(nameof(EmptyDescription));
+        TechnicalDetails = Locale.T(TechnicalDetails);
+        Status = Locale.T(Status);
+    }
+
     public void ApplySettings(string movies, string series, int theme, int language = 0, int metadataLanguage = 0, int artworkLanguage = 0, bool useFanartBackground = false, int artworkOptimizationProfile = 0)
         => ApplySettings(new[] { movies }, new[] { series }, theme, language, metadataLanguage, artworkLanguage, useFanartBackground, artworkOptimizationProfile);
 
     public void ApplySettings(IEnumerable<string> movies, IEnumerable<string> series, int theme, int language = 0, int metadataLanguage = 0, int artworkLanguage = 0, bool useFanartBackground = false, int artworkOptimizationProfile = 0, ScraperSettings? scrapers = null, int? tabPosition = null)
     {
-        var previousLanguage = settings.Language;
         var scraperDraft = (scrapers ?? settings.Scrapers).Copy();
         scraperDraft.Normalize();
         settings.Scrapers = scraperDraft;
@@ -197,8 +217,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
             settings.LibraryPath = settings.MovieFolders.FirstOrDefault() ?? "";
             settings.SeriesPath = settings.SeriesFolders.FirstOrDefault() ?? "";
         }
-        settings.Theme = theme switch { 1 => "Light", 2 => "Dark", _ => "System" };
-        settings.Language = LanguagePreferences.FromIndex(language);
         settings.MetadataLanguage = LanguagePreferences.ContentFromIndex(metadataLanguage);
         settings.ArtworkLanguage = LanguagePreferences.ContentFromIndex(artworkLanguage);
         settings.UseFanartBackground = useFanartBackground;
@@ -213,16 +231,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (tabPosition.HasValue) settings.TabPosition = Math.Clamp(tabPosition.Value, 0, 2);
         OnPropertyChanged(nameof(TabPosition));
         Series.RefreshTabPosition();
-        if (!IsDemo) settings.Save();
+        var previousTheme = settings.Theme;
+        var previousLanguage = settings.Language;
+        settings.Theme = ThemeFromIndex(theme);
+        settings.Language = LanguagePreferences.FromIndex(language);
+        if (!IsDemo)
+        {
+            try { settings.Save(); }
+            catch
+            {
+                settings.Theme = previousTheme;
+                settings.Language = previousLanguage;
+                throw;
+            }
+        }
         UseFanartBackground = useFanartBackground;
         LanguageIndex = language; MetadataLanguageIndex = metadataLanguage; ArtworkLanguageIndex = artworkLanguage;
-        Locale.Apply(settings.Language);
-        // Only a language change needs the translated status labels refreshed; every other
-        // setting left the labels untouched but previously raised needless notifications.
-        if (!string.Equals(previousLanguage, settings.Language, StringComparison.Ordinal))
-            foreach (var movie in allMovies) if (movie.FileFacts is { } facts) movie.UpdateFileFacts(facts);
-        foreach (var property in new[] { nameof(CountLabel), nameof(EmptyTitle), nameof(EmptyDescription), nameof(MetadataLanguage), nameof(ArtworkLanguage) }) OnPropertyChanged(property);
-        TechnicalDetails = Locale.T(TechnicalDetails);
+        ApplyInterfaceLanguage(settings.Language);
+        OnPropertyChanged(nameof(MetadataLanguage));
+        OnPropertyChanged(nameof(ArtworkLanguage));
         LibraryPath = settings.LibraryPath;
         SeriesPath = settings.SeriesPath;
         if (!previousSeries.SequenceEqual(SeriesFolders, LibrarySources.PathComparer)) Series.ResetLibrary();

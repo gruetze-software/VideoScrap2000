@@ -9,10 +9,10 @@ public partial class SettingsViewModel : ObservableObject
     public string DemoAction => Localization.Locale.T(IsDemo ? "Zur eigenen Sammlung" : "Demo-Modus öffnen");
     public string DetectedLanguage => Localization.Locale.T("Erkannte Client-Sprache: {0}").Replace("{0}",
         System.Globalization.CultureInfo.GetCultureInfo(MovieScrap2000.LanguagePreferences.ClientCulture).NativeName + " (" + MovieScrap2000.LanguagePreferences.ClientCulture + ")");
-    public IReadOnlyList<string> ContentLanguageOptions { get; } = MovieScrap2000.LanguagePreferences.ContentLanguages
+    public IReadOnlyList<string> ContentLanguageOptions => MovieScrap2000.LanguagePreferences.ContentLanguages
         .Select(code => code == "System" ? Localization.Locale.T("Client-Sprache automatisch erkennen")
             : System.Globalization.CultureInfo.GetCultureInfo(code).NativeName + " (" + code + ")").ToArray();
-    public IReadOnlyList<string> ArtworkLanguageOptions { get; } = MovieScrap2000.LanguagePreferences.ContentLanguages
+    public IReadOnlyList<string> ArtworkLanguageOptions => MovieScrap2000.LanguagePreferences.ContentLanguages
         .Select(code => code == "System" ? Localization.Locale.T("Metadatensprache verwenden")
             : System.Globalization.CultureInfo.GetCultureInfo(code).NativeName + " (" + code + ")").ToArray();
     public string InterfaceLanguageInfo => Localization.Locale.T("Die Oberfläche unterstützt Deutsch und Englisch. Andere Client-Sprachen verwenden Englisch für die Oberfläche; Metadaten und Artworks folgen weiterhin der Client-Sprache.");
@@ -49,6 +49,23 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool isSelectingFolder;
     public MovieScrap2000.ScraperSettings Scrapers { get; set; } = new();
     public string ScrapersTitle => Localization.Locale.T("Scraper …");
+
+    internal void RefreshLanguage()
+    {
+        var (metadata, artwork, tab, profile) = (MetadataLanguageIndex, ArtworkLanguageIndex, TabPosition, ArtworkOptimizationProfile);
+        Status = Localization.Locale.T(Status);
+        OnPropertyChanged(string.Empty);
+        // Replacing translated item collections can clear their current selections.
+        MetadataLanguageIndex = metadata;
+        ArtworkLanguageIndex = artwork;
+        TabPosition = tab;
+        ArtworkOptimizationProfile = profile;
+        OnPropertyChanged(nameof(MetadataLanguageIndex));
+        OnPropertyChanged(nameof(ArtworkLanguageIndex));
+        OnPropertyChanged(nameof(TabPosition));
+        OnPropertyChanged(nameof(ArtworkOptimizationProfile));
+    }
+
     partial void OnStatusChanged(string value)
     {
         var translated = Localization.Locale.T(value);

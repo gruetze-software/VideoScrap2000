@@ -1,9 +1,9 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:VideoScrap2000.Controls" x:Class="VideoScrap2000.Views.AboutWindow"
-        Title="{DynamicResource L1DA77F05579C}" Icon="/Assets/videoscrap-2000.png" Background="{DynamicResource AboutBackground}" Width="600" Height="660" CanResize="False" WindowStartupLocation="CenterOwner">
-  <Grid RowDefinitions="*,Auto" Margin="28">
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="VideoScrap2000.Views.AboutWindow"
+        Title="{DynamicResource L1DA77F05579C}" Icon="/Assets/videoscrap-2000.png" Background="{DynamicResource AboutBackground}" Width="640" Height="660" CanResize="False" WindowStartupLocation="CenterOwner">
+  <Grid RowDefinitions="*,Auto" Margin="28,20">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="12" Margin="22,0,22,4">
-        <Image Source="/Assets/videoscrap-2000.png" RenderOptions.BitmapInterpolationMode="HighQuality" Width="96" Height="96" HorizontalAlignment="Center"/>
+      <StackPanel Spacing="8" Margin="0,0,0,4">
+        <Image Source="/Assets/videoscrap-2000.png" RenderOptions.BitmapInterpolationMode="HighQuality" Width="80" Height="80" HorizontalAlignment="Center"/>
         <TextBlock Text="VideoScrap 2000" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
         <TextBlock x:Name="VersionText" Classes="secondary" HorizontalAlignment="Center"/>
         <StackPanel x:Name="UpdatePanel" IsVisible="False" Spacing="6">
@@ -14,17 +14,22 @@
         <TextBlock Text="{DynamicResource LFC451D627D21}" FontSize="15" HorizontalAlignment="Center"/>
         <TextBlock Text="{DynamicResource LE1489F7ADC70}" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.8" Margin="8,0"/>
         <Separator Margin="0,6"/>
-        <Grid ColumnDefinitions="100,*" Margin="12,0" HorizontalAlignment="Center">
-          <Image Source="/Assets/gruetze-software.png" Width="88" Height="88"/>
-          <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center" Margin="12,0,0,0">
-            <TextBlock Text="{DynamicResource L828AB4AE1D7A}" FontSize="12" Opacity="0.7"/>
-            <Button Content="Grütze-Software" Tag="https://www.gruetze-software.de/" Click="OpenManufacturer" Background="Transparent" BorderThickness="0" Padding="0" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Left"/>
-            <TextBlock Text="© 2026 Grütze-Software" FontSize="12" Classes="secondary"/>
-          </StackPanel>
-        </Grid>
+        <StackPanel Spacing="4" HorizontalAlignment="Center">
+          <Image Source="/Assets/gruetze-software.png" Width="64" Height="64" HorizontalAlignment="Center"/>
+          <TextBlock Text="{DynamicResource L828AB4AE1D7A}" FontSize="12" Opacity="0.7" TextAlignment="Center"/>
+          <Button Click="OpenManufacturer" HorizontalAlignment="Center" Background="Transparent" BorderThickness="0" Padding="4,0">
+            <TextBlock Text="Grütze-Software" FontSize="19" FontWeight="SemiBold" TextDecorations="Underline" TextAlignment="Center"/>
+          </Button>
+          <TextBlock Text="© 2026 Grütze-Software" FontSize="12" Classes="secondary" TextAlignment="Center"/>
+        </StackPanel>
         <Separator/>
         <TextBlock Text="{DynamicResource L243ED6E06F9E}" TextWrapping="Wrap" TextAlignment="Center"/>
-        <Button Classes="coffee" Content="{DynamicResource L2B81499871E7}" Tag="https://ko-fi.com/gruetzesoftware" Click="OpenKofi" HorizontalAlignment="Center" ui:ButtonIcons.Icon="{x:Static ui:ButtonIcons.Coffee}"/>
+        <Button x:Name="KofiButton" Click="OpenKofi" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource LC19E98C12272}">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Image Source="/Assets/ko-fi-icon.png" Width="24" Height="24" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <TextBlock Text="{DynamicResource LC19E98C12272}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
         <Separator/>
         <TextBlock Text="{DynamicResource LC28E8BFD923B}" FontWeight="SemiBold" TextAlignment="Center"/>
         <WrapPanel HorizontalAlignment="Center">
@@ -43,12 +48,13 @@
           <Button Content="TheTVDB" Click="OpenTvdb" Margin="8,0,0,0"/>
         </WrapPanel>
         <TextBlock Text="{DynamicResource LF30225D2A447}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary"/>
-        <TextBlock Text="This product uses the TMDB API but is not endorsed or certified by TMDB." TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="12"/>
+        <TextBlock x:Name="TmdbNotice" Text="{DynamicResource L82BFBEBBC29D}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="12"/>
         <Separator/>
         <TextBlock Text="C# · .NET 10 · Avalonia 12.1.4   |   Windows · Linux · macOS" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
         <TextBlock Text="{DynamicResource L51AD104321A0}" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Opacity="0.7"/>
+        <TextBlock Text="{DynamicResource L5E352E647D96}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="11"/>
         <TextBlock Text="{DynamicResource L7590A830FEA2}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="11"/>
-        <TextBlock x:Name="LinkStatus" TextWrapping="Wrap" Classes="secondary" FontSize="12"/>
+        <TextBlock x:Name="LinkStatus" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="12"/>
       </StackPanel>
     </ScrollViewer>
     <Button Grid.Row="1" Content="{DynamicResource LB808F6E97075}" Click="CloseWindow" IsDefault="True" IsCancel="True" HorizontalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinWidth="120" Margin="0,16,0,0"/>

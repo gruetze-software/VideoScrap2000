@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using MovieScrap2000;
 using VideoScrap2000.ViewModels;
 namespace VideoScrap2000.Views;
 
@@ -8,6 +9,7 @@ public partial class SettingsWindow : Window
 {
     private readonly MainViewModel? main;
     private readonly SettingsViewModel draft;
+    private bool saved;
     public bool SwitchDemoRequested { get; private set; }
     public SettingsWindow() : this(null) { }
     public SettingsWindow(MainViewModel? main)
@@ -23,6 +25,24 @@ public partial class SettingsWindow : Window
         {
             draft.MovieFolders.Clear(); foreach (var path in main.MovieFolders) draft.MovieFolders.Add(path);
             draft.SeriesFolders.Clear(); foreach (var path in main.SeriesFolders) draft.SeriesFolders.Add(path);
+            var originalTheme = main.ThemeIndex;
+            var originalLanguage = main.LanguageIndex;
+            draft.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SettingsViewModel.ThemeIndex) && draft.ThemeIndex >= 0)
+                    MainWindow.ApplyTheme(MainViewModel.ThemeFromIndex(draft.ThemeIndex));
+                if (e.PropertyName == nameof(SettingsViewModel.LanguageIndex) && draft.LanguageIndex >= 0)
+                {
+                    main.ApplyInterfaceLanguage(LanguagePreferences.FromIndex(draft.LanguageIndex));
+                    draft.RefreshLanguage();
+                }
+            };
+            Closed += (_, _) =>
+            {
+                if (saved) return;
+                if (draft.ThemeIndex != originalTheme) MainWindow.ApplyTheme(MainViewModel.ThemeFromIndex(originalTheme));
+                if (draft.LanguageIndex != originalLanguage) main.ApplyInterfaceLanguage(LanguagePreferences.FromIndex(originalLanguage));
+            };
         }
     }
     private async Task ChooseAsync(bool series)
@@ -73,7 +93,12 @@ public partial class SettingsWindow : Window
     }
     private void Save(object? sender, RoutedEventArgs e)
     {
-        try { main?.ApplySettings(draft.MovieFolders, draft.SeriesFolders, draft.ThemeIndex, draft.LanguageIndex, draft.MetadataLanguageIndex, draft.ArtworkLanguageIndex, draft.UseFanartBackground, draft.ArtworkOptimizationProfile, draft.Scrapers, tabPosition: draft.TabPosition); Close(); }
+        try
+        {
+            main?.ApplySettings(draft.MovieFolders, draft.SeriesFolders, draft.ThemeIndex, draft.LanguageIndex, draft.MetadataLanguageIndex, draft.ArtworkLanguageIndex, draft.UseFanartBackground, draft.ArtworkOptimizationProfile, draft.Scrapers, tabPosition: draft.TabPosition);
+            saved = true;
+            Close();
+        }
         catch (Exception ex) { draft.Status = $"Einstellungen konnten nicht gespeichert werden: {ex.Message}"; }
     }
     private async void ConfigureScrapers(object? sender, RoutedEventArgs e)

@@ -134,17 +134,46 @@ public class LayoutTests
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
     }
     [AvaloniaFact]
-    public void SettingsEditsStayInDialogUntilSaved()
+    public void SettingsPreviewRestoresLanguageAndThemeOnClose()
     {
-        using var model = new MainViewModel(settings: new AppSettings { LibraryPath = "movies", SeriesPath = "series", Theme = "Dark" });
+        var application = Application.Current!;
+        var originalTheme = application.RequestedThemeVariant;
+        var originalLanguage = VideoScrap2000.Localization.Locale.IsEnglish ? "en" : "de";
+        using var model = new MainViewModel(settings: new AppSettings { LibraryPath = "movies", SeriesPath = "series", Theme = "Dark", Language = "de" });
+        application.RequestedThemeVariant = ThemeVariant.Dark;
         var window = new SettingsWindow(model);
-        var draft = Assert.IsType<SettingsViewModel>(window.DataContext);
-        draft.LibraryPath = "different"; draft.SeriesPath = "different series"; draft.ThemeIndex = 1;
-        window.Close();
-        Assert.Equal("movies", model.LibraryPath);
-        Assert.Equal("series", model.SeriesPath);
-        Assert.Equal(2, model.ThemeIndex);
-        Assert.DoesNotContain(window.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text is "Ganz nach deinem Geschmack" or "Make it yours");
+        window.Show();
+        try
+        {
+            var draft = Assert.IsType<SettingsViewModel>(window.DataContext);
+            draft.LibraryPath = "different";
+            draft.SeriesPath = "different series";
+            draft.MetadataLanguageIndex = 2;
+            draft.ArtworkLanguageIndex = 1;
+            draft.TabPosition = 2;
+            draft.ArtworkOptimizationProfile = 1;
+            draft.ThemeIndex = 1;
+            draft.LanguageIndex = 2;
+            window.UpdateLayout();
+            Assert.Equal(ThemeVariant.Light, application.RequestedThemeVariant);
+            Assert.True(VideoScrap2000.Localization.Locale.IsEnglish);
+            Assert.Equal("Settings", window.Title);
+            Assert.Equal("Detect client language automatically", draft.ContentLanguageOptions[0]);
+            Assert.Equal((2, 1, 2, 1), (draft.MetadataLanguageIndex, draft.ArtworkLanguageIndex, draft.TabPosition, draft.ArtworkOptimizationProfile));
+            Assert.Equal("movies", model.LibraryPath);
+            Assert.Equal("series", model.SeriesPath);
+            Assert.Equal((2, 1), (model.ThemeIndex, model.LanguageIndex));
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text is "Ganz nach deinem Geschmack" or "Make it yours");
+            window.Close();
+            Assert.Equal(ThemeVariant.Dark, application.RequestedThemeVariant);
+            Assert.False(VideoScrap2000.Localization.Locale.IsEnglish);
+        }
+        finally
+        {
+            if (window.IsVisible) window.Close();
+            application.RequestedThemeVariant = originalTheme;
+            VideoScrap2000.Localization.Locale.Apply(originalLanguage);
+        }
     }
 
     [AvaloniaFact]
@@ -189,6 +218,32 @@ public class LayoutTests
         }
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
     }
+    [AvaloniaTheory]
+    [InlineData("de", "Spendiere mir einen Kaffee")]
+    [InlineData("en", "Buy me a coffee")]
+    public void AboutShowsOneKoFiIconAndPreservesTmdbNotice(string language, string donationText)
+    {
+        var originalLanguage = VideoScrap2000.Localization.Locale.IsEnglish ? "en" : "de";
+        VideoScrap2000.Localization.Locale.Apply(language);
+        var window = new AboutWindow();
+        window.Show();
+        try
+        {
+            var button = window.FindControl<Button>("KofiButton")!;
+            var icon = Assert.Single(button.GetLogicalDescendants().OfType<Image>());
+            Assert.NotNull(icon.Source);
+            Assert.Equal(donationText, Assert.Single(button.GetLogicalDescendants().OfType<TextBlock>()).Text);
+            var notice = window.FindControl<TextBlock>("TmdbNotice")!.Text;
+            Assert.Contains("This product uses the TMDB API but is not endorsed or certified by TMDB.", notice);
+            if (language == "de") Assert.StartsWith("Dieses Produkt verwendet die TMDB API", notice);
+        }
+        finally
+        {
+            window.Close();
+            VideoScrap2000.Localization.Locale.Apply(originalLanguage);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)] [InlineData(true)]
     public void MainWindowAndDialogsLayoutInBothThemes(bool dark)

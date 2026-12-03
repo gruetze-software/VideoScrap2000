@@ -53,7 +53,7 @@ Confirm the exact application identity with **security find-identity -v -p codes
 
     export MAC_APP_STORE_APPLICATION_IDENTITY='Apple Distribution: YOUR NAME (TEAMID)'
     export MAC_APP_STORE_INSTALLER_IDENTITY='3rd Party Mac Developer Installer: YOUR NAME (TEAMID)'
-    export MAC_APP_STORE_BUILD_NUMBER='1.5.5'
+    export MAC_APP_STORE_BUILD_NUMBER='1.5.6'
     bash scripts/package-mac-app-store.sh \
       "$HOME/Downloads/VideoScrap2000-1.5.2-osx-arm64-store-input.zip" \
       "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" \

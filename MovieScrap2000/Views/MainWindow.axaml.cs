@@ -49,7 +49,7 @@ public partial class MainWindow : Window
         ConfigureWindowPlacement(placementStore ?? (initialize ? WindowPlacementStore.ForMode(model.IsDemo) : null));
         DataContext = model;
         model.ThemeRequested = ApplyTheme;
-        ApplyTheme(model.ThemeIndex switch { 1 => "Light", 2 => "Dark", _ => "System" });
+        ApplyTheme(MainViewModel.ThemeFromIndex(model.ThemeIndex));
         model.PropertyChanged += OnModelPropertyChanged;
         if (initialize) Opened += async (_, _) =>
         {
@@ -95,7 +95,7 @@ public partial class MainWindow : Window
         try { await dialog.ShowDialog(this); }
         finally { if (ReferenceEquals(progressWindow, dialog)) progressWindow = null; }
     }
-    private static void ApplyTheme(string theme)
+    internal static void ApplyTheme(string theme)
     {
         if (Application.Current is { } app)
             app.RequestedThemeVariant = theme switch { "Light" => ThemeVariant.Light, "Dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
