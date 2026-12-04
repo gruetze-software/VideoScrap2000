@@ -185,7 +185,23 @@ public partial class MainWindow : Window
         row.ContextMenu = menu;
     }
 
-    private void ClearMovieRow(object? sender, ContainerClearingEventArgs e)
+    private void PrepareActorRow(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is not ListBoxItem { DataContext: ActorEditor actor } row) return;
+        var edit = new MenuItem { Header = Localization.Locale.T("Bearbeiten"), DataContext = actor };
+        edit.Click += EditActorEntry;
+        var filter = new MenuItem { Header = Localization.Locale.T("Filme in der Sammlung anzeigen"), DataContext = actor };
+        filter.Click += FilterMoviesByActor;
+        var menu = new ContextMenu { Items = { edit, filter } };
+        menu.Opening += (_, _) =>
+        {
+            edit.Header = Localization.Locale.T("Bearbeiten");
+            filter.Header = Localization.Locale.T("Filme in der Sammlung anzeigen");
+        };
+        row.ContextMenu = menu;
+    }
+
+    private void ClearRowMenu(object? sender, ContainerClearingEventArgs e)
     {
         e.Container.ContextMenu?.Close();
         e.Container.ContextMenu = null;

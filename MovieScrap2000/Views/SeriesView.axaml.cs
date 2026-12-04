@@ -21,6 +21,29 @@ public partial class SeriesView : UserControl
     }
     private void StopArtworkDoubleTap(object? sender, TappedEventArgs e) => e.Handled = true;
     public SeriesView() => InitializeComponent();
+    private void PrepareShowRow(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is not ListBoxItem { DataContext: SeriesShowRow show } row) return;
+        var reload = new MenuItem { Header = Locale.T("Neu einlesen"), DataContext = show };
+        reload.Click += ReloadShow;
+        var menu = new ContextMenu { Items = { reload } };
+        menu.Opening += PrepareReloadMenu;
+        row.ContextMenu = menu;
+    }
+    private void PrepareActorRow(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is not ListBoxItem { DataContext: ActorEditor actor } row) return;
+        var edit = new MenuItem { Header = Locale.T("Bearbeiten"), DataContext = actor };
+        edit.Click += EditActor;
+        var menu = new ContextMenu { Items = { edit } };
+        menu.Opening += (_, _) => edit.Header = Locale.T("Bearbeiten");
+        row.ContextMenu = menu;
+    }
+    private void ClearRowMenu(object? sender, ContainerClearingEventArgs e)
+    {
+        e.Container.ContextMenu?.Close();
+        e.Container.ContextMenu = null;
+    }
     private void PrepareReloadMenu(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (sender is not ContextMenu menu || menu.Items[0] is not MenuItem item) return;

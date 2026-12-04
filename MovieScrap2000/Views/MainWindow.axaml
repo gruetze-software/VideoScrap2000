@@ -50,7 +50,7 @@
   </Grid>
 </Border></StackPanel>
           <ListBox x:Name="MovieList" Grid.Row="2" ItemsSource="{Binding Movies}" SelectedItem="{Binding SelectedMovie}" Background="Transparent" BorderThickness="0" IsEnabled="{Binding !IsBusy}"
-                   ContainerPrepared="PrepareMovieRow" ContainerClearing="ClearMovieRow">
+                   ContainerPrepared="PrepareMovieRow" ContainerClearing="ClearRowMenu">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="models:MovieViewModel">
                 <Grid Margin="4,7" ColumnDefinitions="42,10,*">
@@ -165,12 +165,12 @@
                           <Border Background="{DynamicResource SubtleBrush}" Padding="8,8">
                             <Grid ColumnDefinitions="2*,2*,72,28"><TextBlock Text="{DynamicResource LDCD1D5223F73}" FontWeight="SemiBold"/><TextBlock Grid.Column="1" Text="{DynamicResource L0038A9CF8661}" FontWeight="SemiBold"/><TextBlock Grid.Column="2" Text="ID" FontWeight="SemiBold"/></Grid>
                           </Border>
-                          <ListBox x:Name="ActorList" Grid.Row="1" ItemsSource="{Binding Actors}" SelectedItems="{Binding SelectedActors}" views:ActorReorder.IsEnabled="{Binding CanEdit}" SelectionMode="Multiple" KeyDown="ActorListKeyDown" MaxHeight="330" Background="Transparent" BorderThickness="0">
+                          <ListBox x:Name="ActorList" Grid.Row="1" ItemsSource="{Binding Actors}" SelectedItems="{Binding SelectedActors}" views:ActorReorder.IsEnabled="{Binding CanEdit}" SelectionMode="Multiple" KeyDown="ActorListKeyDown" MaxHeight="330" Background="Transparent" BorderThickness="0"
+                                   ContainerPrepared="PrepareActorRow" ContainerClearing="ClearRowMenu">
                             <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="MinHeight" Value="30"/><Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.Styles>
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:ActorEditor">
                                 <Grid ColumnDefinitions="2*,2*,72,28" Margin="8,3" DoubleTapped="OpenActorPhoto">
-                                  <Grid.ContextMenu><ContextMenu><MenuItem Header="{DynamicResource L84E45EE73411}" Click="EditActorEntry"/><MenuItem Header="{DynamicResource L07B4D31F598D}" Click="FilterMoviesByActor"/></ContextMenu></Grid.ContextMenu>
                                   <TextBlock Text="{Binding Name}" Classes.actorWithoutPicture="{Binding HasNoPicture}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" Margin="0,0,8,0"/>
                                   <TextBlock Grid.Column="1" Text="{Binding Role}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Role}" Margin="0,0,8,0"/>
                                   <TextBlock Grid.Column="2" Text="{Binding TmdbId}" VerticalAlignment="Center" Classes="secondary"/>

@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using MovieScrap2000;
@@ -28,6 +31,7 @@ public sealed class SelectionAndPlacementTests
             window.UpdateLayout();
             var cast = window.FindControl<ListBox>("ActorList")!;
             Assert.Same(model.Actors[0], cast.SelectedItem);
+            AssertCastContextMenu(window, cast, 2);
             model.SelectedActors.Clear(); model.SelectedActors.Add(model.Actors.Last());
             tabs.SelectedIndex = 0; tabs.SelectedIndex = 1;
             Assert.Same(model.Actors[0], Assert.Single(model.SelectedActors));
@@ -49,6 +53,7 @@ public sealed class SelectionAndPlacementTests
             var seriesTabs = seriesView.FindControl<TabControl>("SeriesDetailTabs")!;
             seriesTabs.SelectedIndex = 1;
             Assert.Same(series.ShowEditor!.Actors[0], series.SelectedActor);
+            AssertCastContextMenu(window, seriesView.FindControl<ListBox>("SeriesCast")!, 1);
             series.SelectedActor = series.ShowEditor.Actors.Last();
             seriesTabs.SelectedIndex = 0; seriesTabs.SelectedIndex = 1;
             Assert.Same(series.ShowEditor.Actors[0], series.SelectedActor);
@@ -73,6 +78,20 @@ public sealed class SelectionAndPlacementTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(root, true);
         }
+    }
+
+    private static void AssertCastContextMenu(Window window, ListBox cast, int itemCount)
+    {
+        window.UpdateLayout();
+        var row = Assert.IsType<ListBoxItem>(cast.ContainerFromItem(cast.Items[0]!));
+        var position = row.TranslatePoint(new Point(row.Bounds.Width - 2, row.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(position, MouseButton.Right);
+        window.MouseUp(position, MouseButton.Right);
+        var menu = Assert.IsType<ContextMenu>(row.ContextMenu);
+        Assert.True(menu.IsOpen);
+        Assert.Equal(itemCount, menu.Items.Count);
+        foreach (var item in menu.Items.OfType<MenuItem>()) Assert.Same(row.DataContext, item.DataContext);
+        menu.Close();
     }
 
     [AvaloniaTheory]

@@ -1,4 +1,6 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Headless;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Avalonia.Input;
@@ -95,8 +97,10 @@ public sealed class LocalRescanTests : IDisposable
         {
             window.Show();
             window.UpdateLayout();
-            var row = Assert.Single(view.GetVisualDescendants().OfType<Grid>(), row => ReferenceEquals(row.DataContext, show) && row.ContextMenu is not null);
-            row.RaiseEvent(new ContextRequestedEventArgs());
+            var row = Assert.Single(view.GetVisualDescendants().OfType<ListBoxItem>(), row => ReferenceEquals(row.DataContext, show));
+            var position = row.TranslatePoint(new Point(row.Bounds.Width - 4, row.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(position, MouseButton.Right);
+            window.MouseUp(position, MouseButton.Right);
             Assert.True(row.ContextMenu!.IsOpen);
             var rescan = Assert.IsType<MenuItem>(Assert.Single(row.ContextMenu.Items));
             Assert.Same(show, rescan.DataContext);
@@ -106,7 +110,9 @@ public sealed class LocalRescanTests : IDisposable
             series.DetailTabIndex = 2;
             window.UpdateLayout();
             var selector = Assert.Single(view.GetVisualDescendants().OfType<ComboBox>(), box => ReferenceEquals(box.ItemsSource, series.Seasons));
-            selector.RaiseEvent(new ContextRequestedEventArgs());
+            position = selector.TranslatePoint(new Point(selector.Bounds.Width / 2, selector.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(position, MouseButton.Right);
+            window.MouseUp(position, MouseButton.Right);
             Assert.True(selector.ContextMenu!.IsOpen);
             Assert.Equal(Locale.T("Neu einlesen"), Assert.IsType<MenuItem>(Assert.Single(selector.ContextMenu.Items)).Header);
             selector.ContextMenu.Close();
