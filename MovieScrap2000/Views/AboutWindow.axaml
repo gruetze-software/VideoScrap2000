@@ -53,7 +53,6 @@
         <TextBlock Text="C# · .NET 10 · Avalonia 12.1.4   |   Windows · Linux · macOS" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"/>
         <TextBlock Text="{DynamicResource L51AD104321A0}" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" Opacity="0.7"/>
         <TextBlock Text="{DynamicResource L5E352E647D96}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="11"/>
-        <TextBlock Text="{DynamicResource L7590A830FEA2}" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="11"/>
         <TextBlock x:Name="LinkStatus" TextWrapping="Wrap" TextAlignment="Center" Classes="secondary" FontSize="12"/>
       </StackPanel>
     </ScrollViewer>

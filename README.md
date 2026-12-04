@@ -36,11 +36,11 @@ VideoScrap 2000 is a desktop library manager for movies and TV shows on Windows,
        alt="Get it from the Snap Store" width="200">
 </a>
 
-#### Flatpak: Flathub
+#### Flatpak: Linux Mint and other distributions with Flatpak support
 
 Awaiting approval. In the meantime, download a package from the [latest release](https://github.com/gruetze-software/VideoScrap2000/releases/latest).
 
-#### macOS: Mac App Store
+#### Apple macOS: Mac App Store
 
 Awaiting approval. In the meantime, download a package from the [latest release](https://github.com/gruetze-software/VideoScrap2000/releases/latest).
 

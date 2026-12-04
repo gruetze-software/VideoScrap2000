@@ -5,20 +5,25 @@ public static class LanguagePreferences
 {
     // Capture the actual client culture before the UI changes CurrentUICulture.
     public static string ClientCulture { get; } = string.IsNullOrWhiteSpace(CultureInfo.CurrentUICulture.Name) ? "en-US" : CultureInfo.CurrentUICulture.Name;
-    public static string ClientLanguage { get; } = CultureInfo.GetCultureInfo(ClientCulture).TwoLetterISOLanguageName == "de" ? "de" : "en";
+    public static string ClientLanguage { get; } = InterfaceLanguage(ClientCulture);
+    public static string InterfaceLanguage(string culture) => culture.Replace('_', '-').Split('-')[0].ToLowerInvariant() switch
+    {
+        "de" => "de", "hu" => "hu", _ => "en"
+    };
     public static IReadOnlyList<string> ContentLanguages { get; } = new[] { "System", "de", "en" }
         .Concat(CultureInfo.GetCultures(CultureTypes.NeutralCultures)
             .Where(culture => culture.Name.Length > 0 && culture.TwoLetterISOLanguageName.Length == 2)
             .Select(culture => culture.TwoLetterISOLanguageName.ToLowerInvariant())
             .Where(code => code is not "de" and not "en").Distinct().OrderBy(code => CultureInfo.GetCultureInfo(code).EnglishName, StringComparer.Ordinal))
         .Concat(new[] { "pt-BR", "pt-PT", "zh-CN", "zh-TW", "en-GB", "fr-CA" }).ToArray();
-    public static string Resolve(string? preference, string? follow = null) => preference switch
+    public static string Resolve(string? preference, string? follow = null, string? clientCulture = null) => preference switch
     {
-        "de" => "de-DE", "en" => "en-US",
-        _ => follow switch { "de" => "de-DE", "en" => "en-US", _ => ClientLanguage == "de" ? "de-DE" : "en-US" }
+        "de" => "de-DE", "en" => "en-US", "hu" => "hu-HU",
+        _ => follow switch { "de" => "de-DE", "en" => "en-US", "hu" => "hu-HU",
+            _ => InterfaceLanguage(clientCulture ?? ClientCulture) switch { "de" => "de-DE", "hu" => "hu-HU", _ => "en-US" } }
     };
-    public static string FromIndex(int value) => value switch { 1 => "de", 2 => "en", _ => "System" };
-    public static int ToIndex(string? value) => value switch { "de" => 1, "en" => 2, _ => 0 };
+    public static string FromIndex(int value) => value switch { 1 => "de", 2 => "en", 3 => "hu", _ => "System" };
+    public static int ToIndex(string? value) => value switch { "de" => 1, "en" => 2, "hu" => 3, _ => 0 };
 
     public static string ResolveContent(string? preference, string? clientCulture = null)
     {

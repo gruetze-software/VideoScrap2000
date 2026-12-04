@@ -155,7 +155,8 @@ internal static class ArtworkOptimizer
         await SaveAsync(Path.GetDirectoryName(plan.Path)!, Path.GetFileNameWithoutExtension(plan.Path), bytes, plan.Kind, profile, token);
     }
 
-    internal static async Task OptimizeActorPortraitsAsync(string folder, IReadOnlyList<Actor> actors, ArtworkProfile profile, CancellationToken token)
+    internal static async Task OptimizeActorPortraitsAsync(string folder, IReadOnlyList<Actor> actors, ArtworkProfile profile, CancellationToken token,
+        Func<string, CancellationToken, Task<byte[]?>>? download = null)
     {
         var actorFolder = Path.Combine(folder, Actor.PortraitFolder);
         bool NeedsOptimization(byte[] bytes)
@@ -179,9 +180,26 @@ internal static class ArtworkOptimizer
             if (!string.IsNullOrWhiteSpace(actor.Thumb) && !Uri.IsWellFormedUriString(actor.Thumb, UriKind.Absolute)
                 && renamed.TryGetValue(Path.GetFullPath(Path.Combine(folder, actor.Thumb)), out var replacement))
                 actor.Thumb = Path.GetRelativePath(folder, replacement).Replace('\\', '/');
-            if (actor.ThumbData is not { Length: > 0 } data || string.IsNullOrWhiteSpace(actor.Name)) continue;
-            if (!actor.HasPendingPortrait && (Actor.IsReplacementPortrait(actor.Thumb) || !NeedsOptimization(data))) continue;
-            var stem = actor.HasPendingPortrait
+            if (string.IsNullOrWhiteSpace(actor.Name)) continue;
+            if (!actor.HasPendingPortrait && Actor.IsReplacementPortrait(actor.Thumb)) continue;
+            var data = actor.ThumbData;
+            if (data is not { Length: > 0 } && Uri.TryCreate(actor.Thumb, UriKind.Absolute, out var remote)
+                && remote.Scheme is "http" or "https")
+            {
+                try
+                {
+                    var portrait = await ActorPortraitImages.ReadAsync(actor.Thumb!, null, profile, false, token, download);
+                    data = portrait?.Source;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or IOException || ex is OperationCanceledException && !token.IsCancellationRequested)
+                {
+                    System.Diagnostics.Trace.WriteLine($"Cast portrait unavailable for {actor.Name}: {ex.Message}");
+                    continue;
+                }
+            }
+            if (data is not { Length: > 0 }) continue;
+            // Keep a WebP source separate from Kodi's named PNG copy.
+            var stem = actor.HasPendingPortrait || data.AsSpan().StartsWith("RIFF"u8)
                 ? Actor.ReplacementPrefix + Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant() + "-" + (int)profile
                 : string.Concat(actor.Name.Select(character => char.IsControl(character) || "<>:\"/\\|?*".Contains(character) ? '_' : character)).Trim().TrimEnd('.').Replace(' ', '_');
             if (stem.Length == 0) continue;

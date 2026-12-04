@@ -11,44 +11,58 @@ namespace VideoScrap2000.Localization;
 
 public static class Locale
 {
-    private static readonly Dictionary<string, string> English = ReadTranslations();
-    private static readonly List<(Regex Pattern, string Target, bool English)> Patterns = CreatePatterns();
-    public static bool IsEnglish { get; private set; } = LanguagePreferences.ClientLanguage != "de";
+    private static readonly Dictionary<string, string> English = ReadTranslations("en");
+    private static readonly Dictionary<string, string> Hungarian = ReadTranslations("hu");
+    private static readonly Dictionary<string, string> OriginalKeys = CreateOriginalKeys();
+    private static readonly List<(Regex Pattern, string Key)> Patterns = CreatePatterns();
+    public static string Language { get; private set; } = LanguagePreferences.ClientLanguage;
+    public static bool IsEnglish => Language == "en";
+    public static CultureInfo Culture => CultureInfo.GetCultureInfo(LanguagePreferences.Resolve(Language));
     public static string Key(string text) => "L" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
-    private static Dictionary<string, string> ReadTranslations()
+    private static Dictionary<string, string> ReadTranslations(string language)
     {
-        using var stream = typeof(Locale).Assembly.GetManifestResourceStream("VideoScrap2000.Localization.en.json")!;
+        using var stream = typeof(Locale).Assembly.GetManifestResourceStream($"VideoScrap2000.Localization.{language}.json")!;
         return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
     }
     public static void Apply(string preference)
     {
         var culture = CultureInfo.GetCultureInfo(LanguagePreferences.Resolve(preference));
-        IsEnglish = culture.TwoLetterISOLanguageName == "en";
+        Language = culture.TwoLetterISOLanguageName;
         CultureInfo.CurrentUICulture = culture; CultureInfo.CurrentCulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture; CultureInfo.DefaultThreadCurrentCulture = culture;
         if (Application.Current is { } app)
-            foreach (var pair in English) app.Resources[Key(pair.Key)] = IsEnglish ? pair.Value : pair.Key;
+            foreach (var pair in English) app.Resources[Key(pair.Key)] = TranslateKey(pair.Key);
     }
     public static string T(string? text)
     {
         if (text is null) return "";
-        if (English.TryGetValue(text, out var translated)) return IsEnglish ? translated : text;
-        var reverse = English.FirstOrDefault(p => p.Value == text);
-        if (reverse.Key is not null) return IsEnglish ? text : reverse.Key;
-        foreach (var item in Patterns.Where(p => p.English == IsEnglish))
+        if (OriginalKeys.TryGetValue(text, out var original)) return TranslateKey(original);
+        foreach (var item in Patterns)
         {
             var match = item.Pattern.Match(text);
-            if (match.Success) return Regex.Replace(item.Target, @"\{(\d+)\}", m => match.Groups["p" + m.Groups[1].Value].Value);
+            if (match.Success) return Regex.Replace(TranslateKey(item.Key), @"\{(\d+)\}", m => match.Groups["p" + m.Groups[1].Value].Value);
         }
         return text.Contains('\n') ? string.Join('\n', text.Split('\n').Select(T)) : text;
     }
-    private static List<(Regex, string, bool)> CreatePatterns()
+    private static string TranslateKey(string key) => Language switch
     {
-        var result = new List<(Regex, string, bool)>();
+        "de" => key,
+        "hu" when Hungarian.TryGetValue(key, out var translated) && !string.IsNullOrWhiteSpace(translated) => translated,
+        _ => English.GetValueOrDefault(key, key)
+    };
+    private static Dictionary<string, string> CreateOriginalKeys()
+    {
+        var result = English.Keys.ToDictionary(key => key, key => key);
+        foreach (var pair in English.Concat(Hungarian)) result.TryAdd(pair.Value, pair.Key);
+        return result;
+    }
+    private static List<(Regex, string)> CreatePatterns()
+    {
+        var result = new List<(Regex, string)>();
         foreach (var pair in English.Where(p => Regex.IsMatch(p.Key, @"\{\d+\}")))
         {
-            result.Add((Pattern(pair.Key), pair.Value, true));
-            result.Add((Pattern(pair.Value), pair.Key, false));
+            foreach (var template in new[] { pair.Key, pair.Value, Hungarian.GetValueOrDefault(pair.Key, pair.Value) }.Distinct())
+                result.Add((Pattern(template), pair.Key));
         }
         return result;
     }

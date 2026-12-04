@@ -11,7 +11,7 @@ public sealed class MovieRatingLabelConverter : IValueConverter
         if (value is not float score || !float.IsFinite(score) || score is <= 0 or > 10)
             return string.Empty;
 
-        var displayCulture = CultureInfo.GetCultureInfo(Locale.IsEnglish ? "en-US" : "de-DE");
+        var displayCulture = Locale.Culture;
         return $"★ {score.ToString("F1", displayCulture)}";
     }
 

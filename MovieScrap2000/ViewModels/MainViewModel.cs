@@ -188,9 +188,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     internal void ApplyInterfaceLanguage(string preference)
     {
-        var wasEnglish = Locale.IsEnglish;
+        var previousLanguage = Locale.Language;
         Locale.Apply(preference);
-        if (appliedInterfaceLanguage == preference && wasEnglish == Locale.IsEnglish) return;
+        if (appliedInterfaceLanguage == preference && previousLanguage == Locale.Language) return;
 
         appliedInterfaceLanguage = preference;
         foreach (var movie in allMovies) if (movie.FileFacts is { } facts) movie.UpdateFileFacts(facts);

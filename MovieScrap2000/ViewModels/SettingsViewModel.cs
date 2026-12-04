@@ -15,7 +15,7 @@ public partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> ArtworkLanguageOptions => MovieScrap2000.LanguagePreferences.ContentLanguages
         .Select(code => code == "System" ? Localization.Locale.T("Metadatensprache verwenden")
             : System.Globalization.CultureInfo.GetCultureInfo(code).NativeName + " (" + code + ")").ToArray();
-    public string InterfaceLanguageInfo => Localization.Locale.T("Die Oberfläche unterstützt Deutsch und Englisch. Andere Client-Sprachen verwenden Englisch für die Oberfläche; Metadaten und Artworks folgen weiterhin der Client-Sprache.");
+    public string InterfaceLanguageInfo => Localization.Locale.T("Die Oberfläche unterstützt Deutsch, Englisch und Ungarisch. Andere Client-Sprachen verwenden Englisch für die Oberfläche; Metadaten und Artworks folgen weiterhin der Client-Sprache.");
     public string MetadataLanguageInfo => Localization.Locale.T("TMDB unterstützt viele ISO-639-1-Sprachen. Übersetzungen sind je nach Titel und Feld unterschiedlich vollständig. Ohne Übersetzung können Originaltexte oder leere Felder erscheinen. Texte werden nicht automatisch übersetzt.");
     public string ArtworkLanguageInfo => Localization.Locale.T("Automatische Auswahl: gewählte Artwork-Sprache, dann Englisch, sprachneutrale und andere Bilder. Bei automatischer Bildsprache gilt die Metadatensprache. Manuelle Auswahl: Metadatensprache, Englisch, übrige Bilder. Bildtexte werden nicht übersetzt; Episodenbilder sind meist sprachneutral.");
     public string MetadataLanguagePreview => Localization.Locale.T("Aktuelle Abfragesprache: {0}").Replace("{0}",

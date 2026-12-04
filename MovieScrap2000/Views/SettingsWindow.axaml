@@ -32,7 +32,12 @@
         <Border Classes="card" Padding="18"><StackPanel Spacing="8">
           <TextBlock Text="{DynamicResource LF2A1CC71FA59}" FontSize="17" FontWeight="SemiBold"/>
           <TextBlock Text="{DynamicResource L98AB8FC819BC}" Classes="label"/>
-          <ComboBox SelectedIndex="{Binding LanguageIndex}" MinWidth="240"><ComboBoxItem Content="{DynamicResource LC999E1E15DE4}"/><ComboBoxItem>Deutsch</ComboBoxItem><ComboBoxItem>English</ComboBoxItem></ComboBox>
+          <ComboBox x:Name="InterfaceLanguage" SelectedIndex="{Binding LanguageIndex}" MinWidth="240">
+            <ComboBoxItem><TextBlock Text="{DynamicResource LC999E1E15DE4}"/></ComboBoxItem>
+            <ComboBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><Image Source="/Assets/Flags/de.png" Width="24" Height="16" Stretch="Uniform"/><TextBlock Text="Deutsch" VerticalAlignment="Center"/></StackPanel></ComboBoxItem>
+            <ComboBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><Image Source="/Assets/Flags/gb.png" Width="24" Height="16" Stretch="Uniform"/><TextBlock Text="English" VerticalAlignment="Center"/></StackPanel></ComboBoxItem>
+            <ComboBoxItem><StackPanel Orientation="Horizontal" Spacing="8"><Image Source="/Assets/Flags/hu.png" Width="24" Height="16" Stretch="Uniform"/><TextBlock Text="Magyar" VerticalAlignment="Center"/></StackPanel></ComboBoxItem>
+          </ComboBox>
           <TextBlock Text="{Binding DetectedLanguage}" Classes="secondary" FontSize="12"/>
           <TextBlock Text="{Binding InterfaceLanguageInfo}" Classes="secondary" TextWrapping="Wrap" FontSize="12"/>
           <Expander Header="{DynamicResource L25E56EE28C61}"><StackPanel Spacing="8">
@@ -48,7 +53,7 @@
         </StackPanel></Border>
         <Border Classes="card" Padding="18"><StackPanel Spacing="8">
           <TextBlock Text="{DynamicResource L1DA7A3B4EEA2}" FontSize="17" FontWeight="SemiBold"/>
-          <ComboBox SelectedIndex="{Binding ThemeIndex}" MinWidth="180" AutomationProperties.Name="{DynamicResource L1DA7A3B4EEA2}"><ComboBoxItem Content="{DynamicResource L6725E7BBCD28}"/><ComboBoxItem Content="{DynamicResource L8D586F8B60DF}"/><ComboBoxItem Content="{DynamicResource L368B231BE48A}"/></ComboBox>
+          <ComboBox x:Name="ThemeSelection" SelectionBoxItemTemplate="{StaticResource ComboBoxTextSelection}" SelectedIndex="{Binding ThemeIndex}" MinWidth="180" AutomationProperties.Name="{DynamicResource L1DA7A3B4EEA2}"><ComboBoxItem><TextBlock Text="{DynamicResource L6725E7BBCD28}"/></ComboBoxItem><ComboBoxItem><TextBlock Text="{DynamicResource L8D586F8B60DF}"/></ComboBoxItem><ComboBoxItem><TextBlock Text="{DynamicResource L368B231BE48A}"/></ComboBoxItem></ComboBox>
           <CheckBox Content="{DynamicResource L021184804D3C}" IsChecked="{Binding UseFanartBackground}"/>
           <TextBlock Text="{Binding TabPositionTitle}" Classes="label"/>
           <ComboBox ItemsSource="{Binding TabPositions}" SelectedIndex="{Binding TabPosition}" MinWidth="180"/>
