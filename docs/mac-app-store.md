@@ -39,7 +39,7 @@ base64 -i "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" | pbcopy
 Run each command separately and save its secret before running the next command. Enter the P12 password directly as the password secret. This follows [GitHub's certificate setup guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
 
 3. Open [Build Mac App Store package](https://github.com/gruetze-software/VideoScrap2000/actions/workflows/mac-app-store.yml), select **Run workflow → main**, and leave **Require Store signing secrets and produce a Transporter PKG** enabled. Version 1.5.2 defaults to Store build **1.5.5**. If that build has already been uploaded, specify a new build number, such as **1.5.6**, in the optional override field.
-4. After the workflow succeeds, download **Mac-App-Store-PKG-arm64**, extract it, and upload **VideoScrap2000-1.5.2-arm64-store.pkg** using Transporter. The artifact also includes a SHA-256 checksum. This creates the signed package; it does not upload it to Apple automatically.
+4. After the workflow succeeds, download **Mac-App-Store-PKG-universal**, extract it, and upload **VideoScrap2000-1.5.2-universal-store.pkg** using Transporter. The artifact also includes a SHA-256 checksum. This creates the signed package; it does not upload it to Apple automatically.
 
 Release builds also create the signed PKG once all four secrets are configured. Until then, they continue to build only the Store input with an explicit warning. Partially configured secrets fail the Store job rather than silently omitting the package. Store PKGs and input ZIPs remain separate Actions artifacts and are excluded from public release downloads.
 
@@ -47,7 +47,7 @@ The runner imports certificates into a temporary keychain, selects Store identit
 
 ### Sign locally on your Mac
 
-The workflow also provides **Mac-App-Store-input-arm64** for local signing. Download and extract it, verify the ZIP against the included SHA-256 checksum, and obtain the same source revision on your Mac. This input bundles managed assemblies into one executable while keeping native libraries beside it. The public release ZIP uses a multi-file runtime and must not be used for Store signing: it can abort during sandboxed AppKit initialization ([upstream report](https://github.com/AvaloniaUI/Avalonia/issues/6529)).
+The workflow also provides **Mac-App-Store-input-universal** for local signing. Download and extract it, verify the ZIP against the included SHA-256 checksum, and obtain the same source revision on your Mac. This universal input includes native ARM64 and x86_64 code in the executable and all native libraries. The workflow builds both single-file inputs, merges their Mach-O binaries, verifies matching resources and versions, and starts both architectures before Store signing. Intel startup is checked under Rosetta on the Apple Silicon runner; native Intel and TestFlight testing remain necessary. The public release ZIP uses a multi-file runtime and must not be used for Store signing: it can abort during sandboxed AppKit initialization ([upstream report](https://github.com/AvaloniaUI/Avalonia/issues/6529)).
 
 Confirm the exact application identity with **security find-identity -v -p codesigning**, and the installer identity in Keychain Access. Substitute the real names and profile path below.
 
@@ -55,9 +55,9 @@ Confirm the exact application identity with **security find-identity -v -p codes
     export MAC_APP_STORE_INSTALLER_IDENTITY='3rd Party Mac Developer Installer: YOUR NAME (TEAMID)'
     export MAC_APP_STORE_BUILD_NUMBER='1.5.6'
     bash scripts/package-mac-app-store.sh \
-      "$HOME/Downloads/VideoScrap2000-1.5.2-osx-arm64-store-input.zip" \
+      "$HOME/Downloads/VideoScrap2000-1.5.2-osx-universal-store-input.zip" \
       "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" \
-      "$HOME/Downloads/VideoScrap2000-1.5.2-arm64-store.pkg"
+      "$HOME/Downloads/VideoScrap2000-1.5.2-universal-store.pkg"
 
 The release workflow also builds this Store input automatically. Version 1.5.2 uses Store build 1.5.5. It remains an Actions artifact, separate from the public downloads. The Store signing script checks the profile's bundle ID and expiry, embeds the profile, enables App Sandbox, signs native code and the app, and generates the signed .pkg. It preserves the helper entitlements, readable file permissions, certificate checks and quarantine removal required by the previous TestFlight fixes. Signing identities must have their private keys in your Mac's keychain.
 

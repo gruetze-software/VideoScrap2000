@@ -53,7 +53,8 @@ jobs:
         run: |
           bash -n scripts/build-mac-app-store-signed.sh scripts/package-mac-app-store.sh
           python3 scripts/test-mac-app-store-signing.py
-      - name: Build single-file Apple Silicon Store input
+          python3 scripts/test-mac-app-store-universal.py
+      - name: Build single-file Apple Silicon and Intel Store inputs
         shell: pwsh
         env:
           FANART_TV_PROJECT_API_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.FANART_TV_PROJECT_API_KEY || '' }}
@@ -61,29 +62,42 @@ jobs:
         run: |
           if (!$env:FANART_TV_PROJECT_API_KEY -or !$env:TVDB_PROJECT_API_KEY) { throw 'Project credentials are required; run on main or a release tag.' }
           ./scripts/Publish.ps1 -Runtime osx-arm64 -MacAppStore
+          ./scripts/Publish.ps1 -Runtime osx-x64 -MacAppStore
       - name: Verify Store version and single-file layout
         run: |
           python3 - <<'PY'
           import os, pathlib, plistlib, zipfile, xml.etree.ElementTree as ET
           version = ET.parse('MovieScrap2000/MovieScrap2000.csproj').findtext('./PropertyGroup/Version')
           archives = list(pathlib.Path('artifacts').rglob('*-store-input.zip'))
-          assert len(archives) == 1, archives
-          with zipfile.ZipFile(archives[0]) as archive:
-              prefix = 'VideoScrap 2000.app/Contents/'
-              info = plistlib.loads(archive.read(prefix + 'Info.plist'))
-              assert info['CFBundleShortVersionString'] == version, info
-              assert info['CFBundleVersion'] == os.environ['MAC_APP_STORE_BUILD_NUMBER'], info
-              assert prefix + 'MacOS/libAvaloniaNative.dylib' in archive.namelist()
-              assert prefix + 'MacOS/VideoScrap2000.dll' not in archive.namelist()
-              assert prefix + 'MacOS/VideoScrap2000.runtimeconfig.json' not in archive.namelist()
-              print('Verified Store version', version, 'build', info['CFBundleVersion'])
+          assert len(archives) == 2, archives
+          for path in archives:
+              with zipfile.ZipFile(path) as archive:
+                  prefix = 'VideoScrap 2000.app/Contents/'
+                  info = plistlib.loads(archive.read(prefix + 'Info.plist'))
+                  assert info['CFBundleShortVersionString'] == version, info
+                  assert info['CFBundleVersion'] == os.environ['MAC_APP_STORE_BUILD_NUMBER'], info
+                  assert prefix + 'MacOS/libAvaloniaNative.dylib' in archive.namelist()
+                  assert prefix + 'MacOS/VideoScrap2000.dll' not in archive.namelist()
+                  assert prefix + 'MacOS/VideoScrap2000.runtimeconfig.json' not in archive.namelist()
+                  print('Verified Store input', path.name, 'build', info['CFBundleVersion'])
+          PY
+      - name: Merge universal Store input and test both architectures
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, xml.etree.ElementTree as ET
+          version = ET.parse('MovieScrap2000/MovieScrap2000.csproj').findtext('./PropertyGroup/Version')
+          arm = list(pathlib.Path('artifacts').rglob('*-osx-arm64-store-input.zip'))
+          intel = list(pathlib.Path('artifacts').rglob('*-osx-x64-store-input.zip'))
+          assert len(arm) == len(intel) == 1, (arm, intel)
+          output = pathlib.Path('artifacts/store-universal') / f'VideoScrap2000-{version}-osx-universal-store-input.zip'
+          subprocess.run(['python3', 'scripts/merge-mac-app-store.py', str(arm[0]), str(intel[0]), str(output)], check=True)
           PY
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Mac-App-Store-input-arm64
+          name: Mac-App-Store-input-universal
           path: |
-            artifacts/**/*-store-input.zip
-            artifacts/**/*-store-input.zip.sha256
+            artifacts/store-universal/*-store-input.zip
+            artifacts/store-universal/*-store-input.zip.sha256
           if-no-files-found: error
       - name: Sign Transporter package
         if: steps.signing.outputs.enabled == 'true'
@@ -96,20 +110,20 @@ jobs:
           python3 - <<'PY'
           import pathlib, subprocess, xml.etree.ElementTree as ET
           version = ET.parse('MovieScrap2000/MovieScrap2000.csproj').findtext('./PropertyGroup/Version')
-          archives = list(pathlib.Path('artifacts').rglob('*-store-input.zip'))
+          archives = list(pathlib.Path('artifacts/store-universal').glob('*-store-input.zip'))
           assert len(archives) == 1, archives
-          output = pathlib.Path('artifacts/store-package') / f'VideoScrap2000-{version}-arm64-store.pkg'
+          output = pathlib.Path('artifacts/store-package') / f'VideoScrap2000-{version}-universal-store.pkg'
           output.parent.mkdir(parents=True, exist_ok=True)
           subprocess.run(['bash', 'scripts/build-mac-app-store-signed.sh', str(archives[0]), str(output)], check=True)
           PY
       - uses: actions/upload-artifact@v7.0.2
         if: steps.signing.outputs.enabled == 'true'
         with:
-          name: Mac-App-Store-PKG-arm64
+          name: Mac-App-Store-PKG-universal
           path: |
             artifacts/store-package/*.pkg
             artifacts/store-package/*.pkg.sha256
           if-no-files-found: error
       - name: Describe Store package
         if: steps.signing.outputs.enabled == 'true'
-        run: echo 'Transporter package is available in Mac-App-Store-PKG-arm64. Download and extract that artifact, then upload the .pkg with Transporter. It is not included in public release downloads.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'The Intel and Apple Silicon Transporter package is available in Mac-App-Store-PKG-universal. Download and extract that artifact, then upload the .pkg with Transporter. It is not included in public release downloads.' >> "$GITHUB_STEP_SUMMARY"
