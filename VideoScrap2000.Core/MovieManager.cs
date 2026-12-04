@@ -448,20 +448,7 @@ namespace MovieScrap2000
     {
       cancellationToken.ThrowIfCancellationRequested();
 
-      string videoFileNameWithoutExtension = Path.GetFileNameWithoutExtension(videoFilePath);
-      string nfoFileName = $"{videoFileNameWithoutExtension}.nfo";
-
-      // Fallback auf den Standardnamen, falls der Video-Dateiname nicht ermittelt werden kann
-      if (string.IsNullOrEmpty(videoFileNameWithoutExtension))
-      {
-        nfoFileName = "movie.nfo";
-      }
-      string nfoFilePath = Path.Combine(folderPath, nfoFileName);
-
-      // 3. Schreiben der Datei asynchron (non-blocking I/O).
-      // Preserve the NFO selected during import, including Kodi's movie.nfo naming.
-      var existingNfo = GetNfoFile(folderPath, videoFilePath);
-      nfoFilePath = existingNfo ?? nfoFilePath;
+      var nfoFilePath = ResolveNfoPath(folderPath, videoFilePath);
       var previous = File.Exists(nfoFilePath) ? LoadExistingNfoDocument(nfoFilePath) : null;
       var originalCreation = previous is null ? DateTime.UtcNow
           : MovieFileFacts.StoredCreationTime((string?)previous.Root?.Attribute(MovieFileFacts.CreationAttribute))
@@ -525,6 +512,9 @@ namespace MovieScrap2000
 
     private static string? GetNfoFile(string folder, string video) =>
         FindNfoFile(new DirectoryInfo(folder).EnumerateFiles(), video)?.FullName;
+
+    internal static string ResolveNfoPath(string folder, string video) =>
+        (Directory.Exists(folder) ? GetNfoFile(folder, video) : null) ?? Path.Combine(folder, "movie.nfo");
 
     internal static FileInfo? FindNfoFile(IEnumerable<FileInfo> files, string video)
     {

@@ -57,7 +57,7 @@ public sealed class TechnicalMediaTests
             Assert.Equal(160, model.MediaInfo!.StreamDetails.VideoStream.Width);
             Assert.Equal("Film", model.Title);
             await model.SaveCommand.ExecuteAsync(null);
-            var streamDetails = XDocument.Load(Path.ChangeExtension(video, ".nfo")).Root!.Element("fileinfo")!.Element("streamdetails")!;
+            var streamDetails = XDocument.Load(Path.Combine(root, "movie.nfo")).Root!.Element("fileinfo")!.Element("streamdetails")!;
             Assert.Equal("h264", (string?)streamDetails.Element("video")!.Element("codec"));
             Assert.Equal("2", (string?)streamDetails.Element("audio")!.Element("channels"));
             for (var i = 0; !model.IsDetailReady && i < 300; i++)

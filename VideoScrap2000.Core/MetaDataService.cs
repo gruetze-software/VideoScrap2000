@@ -554,17 +554,8 @@ public class MetadataService : IDisposable
 		// aber nur für vollwertige Filme gespeichert werden.
 		string? nfoJsonSerialized = NfoSerializer.Serialize(nfo);
 
-    // Annahme: Die NFO ist immer movie.nfo oder der Name des Videos.
-    string videoFileNameWithoutExtension = Path.GetFileNameWithoutExtension(videoFilePath);
-    string nfoFileName = $"{videoFileNameWithoutExtension}.nfo";
-
-    // Fallback auf den Standardnamen, falls der Video-Dateiname nicht ermittelt werden kann
-    if (string.IsNullOrEmpty(videoFileNameWithoutExtension) )
-    {
-      nfoFileName = "movie.nfo";
-    }
-    string nfoFilePath = Path.Combine(folderPath, nfoFileName);
-    long nfoModifiedTimestamp = new FileInfo(nfoFilePath).LastWriteTimeUtc.Ticks;
+    var nfoFilePath = MovieManager.ResolveNfoPath(folderPath, videoFilePath);
+    long nfoModifiedTimestamp = File.Exists(nfoFilePath) ? File.GetLastWriteTimeUtc(nfoFilePath).Ticks : 0;
 
 		// IDs
 		var imdbUniqueId = nfo.UniqueIds?
@@ -680,21 +671,12 @@ public class MetadataService : IDisposable
 		// JSON muss serialisiert werden
 		string? nfoJsonSerialized = NfoSerializer.Serialize(nfo);
 
-		// NFO-Modifiziert-Zeitstempel. Fehlt die Datei, liefert FileInfo 1601-01-01; der DB-Wert bleibt nicht erhalten.
+		// Record the timestamp of the actual NFO; a missing file leaves it at zero.
 		long nfoModifiedTimestamp = 0;
-		// Annahme: Die NFO ist immer movie.nfo oder der Name des Videos.
-		string videoFileNameWithoutExtension = Path.GetFileNameWithoutExtension(videoFilePath);
-		string nfoFileName = $"{videoFileNameWithoutExtension}.nfo";
-
-		// Fallback auf den Standardnamen, falls der Video-Dateiname nicht ermittelt werden kann
-		if (string.IsNullOrEmpty(videoFileNameWithoutExtension))
-		{
-			nfoFileName = "movie.nfo";
-		}
-		string nfoFilePath = Path.Combine(folderPath, nfoFileName);
 		try
 		{
-			nfoModifiedTimestamp = new FileInfo(nfoFilePath).LastWriteTimeUtc.Ticks;
+			var nfoFilePath = MovieManager.ResolveNfoPath(folderPath, videoFilePath);
+			nfoModifiedTimestamp = File.Exists(nfoFilePath) ? File.GetLastWriteTimeUtc(nfoFilePath).Ticks : 0;
 		}
 		catch
 		{ /* Lesefehler: Der Zeitstempel bleibt 0. */

@@ -201,7 +201,7 @@ public sealed class CastPortraitAndOrderTests
             Assert.True(model.IsDetailReady);
             ActorReorder.Move(model.Actors, [model.Actors[1]], 0);
             await model.SaveCommand.ExecuteAsync(null);
-            var nfo = XDocument.Load(Path.ChangeExtension(video, ".nfo"));
+            var nfo = XDocument.Load(Path.Combine(folder, "movie.nfo"));
             Assert.Equal(new[] { "B", "A" }, nfo.Root!.Elements("actor").Select(actor => actor.Element("name")!.Value));
             var loaded = Assert.Single(await metadata.LoadMoviesAsync());
             await loaded.LoadFullDetailsAsync(metadata);

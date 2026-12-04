@@ -147,6 +147,42 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("Film.nfo")]
+    [InlineData("Movie.nfo")]
+    [InlineData("Imported.nfo")]
+    public async Task NewMoviesUseMovieNfoWhileExistingNamesAndDatabaseTimestampsArePreserved(string? existingName)
+    {
+        var video = Path.Combine(root, "Film.mkv");
+        await File.WriteAllBytesAsync(video, [0], Ct);
+        if (existingName is not null)
+            await File.WriteAllTextAsync(Path.Combine(root, existingName), "<movie><title>Old</title><customfield>Keep</customfield></movie>", Ct);
+        var database = new DatabaseManager(Path.Combine(root, "cache.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        var expected = Path.Combine(root, existingName ?? "movie.nfo");
+        foreach (var title in new[] { "First save", "Second save" })
+        {
+            await metadata.SaveMovieAsync(new Movie { Title = title }, root, video, false, Ct);
+            Assert.Equal(expected, Assert.Single(Directory.GetFiles(root, "*.nfo")));
+            var document = XDocument.Load(expected);
+            Assert.Equal(title, document.Root!.Element("title")!.Value);
+            if (existingName is not null) Assert.Equal("Keep", document.Root.Element("customfield")?.Value);
+            await database.ExecuteAsync(async connection =>
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT NfoModified FROM Movie";
+                Assert.Equal(File.GetLastWriteTimeUtc(expected).Ticks, (long)(await command.ExecuteScalarAsync())!);
+            });
+        }
+        Assert.True(File.Exists(expected + ".bak"));
+        var scanner = new MovieManager(metadata);
+        await scanner.ScanMovieFolderAsync(root, Ct);
+        Assert.Equal(0, scanner.ScanErrors);
+        Assert.Equal("Second save", Assert.Single(await metadata.LoadMoviesAsync()).Title);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("<dateadded>invalid</dateadded>")]
     [InlineData("<dateadded>2024-02-03 12:34:56</dateadded>")]
