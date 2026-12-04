@@ -68,6 +68,9 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.5.4" type="stable" date="2026-12-04">
+      <description><p>Improved metadata search, settings previews and reliability.</p></description>
+    </release>
     <release version="1.5.2" type="stable" date="2026-11-29">
       <description><p>Correct cast portrait download sizes and allow reordering movie and TV show cast members by drag and drop.</p></description>
     </release>

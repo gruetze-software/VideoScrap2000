@@ -8,7 +8,7 @@ VideoScrap 2000 1.5 includes a separate App Store packaging script. The signed a
 2. In Certificates, Identifiers & Profiles, register the explicit macOS bundle ID **de.gruetze-software.VideoScrap2000**.
 3. Create an **Apple Distribution** or **Mac App Distribution** application certificate, plus a **Mac Installer Distribution** certificate. Generate the certificate requests on that Mac so their private keys remain in its keychain.
 4. Create a **Mac App Store Connect** distribution profile for that bundle ID and application certificate, and download the .provisionprofile file.
-5. In App Store Connect, use the macOS app record with that bundle ID and version **1.5.2**.
+5. In App Store Connect, use the macOS app record with that bundle ID and version **1.5.4**.
 
 See Apple's instructions for [certificates](https://developer.apple.com/help/account/certificates/certificates-overview), [profiles](https://developer.apple.com/help/account/provisioning-profiles/create-an-app-store-provisioning-profile) and [Store packaging](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
 
@@ -38,8 +38,8 @@ base64 -i "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" | pbcopy
 
 Run each command separately and save its secret before running the next command. Enter the P12 password directly as the password secret. This follows [GitHub's certificate setup guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
 
-3. Open [Build Mac App Store package](https://github.com/gruetze-software/VideoScrap2000/actions/workflows/mac-app-store.yml), select **Run workflow → main**, and leave **Require Store signing secrets and produce a Transporter PKG** enabled. Version 1.5.2 defaults to Store build **1.5.5**. If that build has already been uploaded, specify a new build number, such as **1.5.6**, in the optional override field.
-4. After the workflow succeeds, download **Mac-App-Store-PKG-universal**, extract it, and upload **VideoScrap2000-1.5.2-universal-store.pkg** using Transporter. The artifact also includes a SHA-256 checksum. This creates the signed package; it does not upload it to Apple automatically.
+3. Open [Build Mac App Store package](https://github.com/gruetze-software/VideoScrap2000/actions/workflows/mac-app-store.yml), select **Run workflow → main**, and leave **Require Store signing secrets and produce a Transporter PKG** enabled. Version 1.5.4 defaults to Store build **1.5.8**. If that build has already been uploaded, specify a new build number, such as **1.5.9**, in the optional override field.
+4. After the workflow succeeds, download **Mac-App-Store-PKG-universal**, extract it, and upload **VideoScrap2000-1.5.4-universal-store.pkg** using Transporter. The artifact also includes a SHA-256 checksum. This creates the signed package; it does not upload it to Apple automatically.
 
 Release builds also create the signed PKG once all four secrets are configured. Until then, they continue to build only the Store input with an explicit warning. Partially configured secrets fail the Store job rather than silently omitting the package. Store PKGs and input ZIPs remain separate Actions artifacts and are excluded from public release downloads.
 
@@ -53,13 +53,13 @@ Confirm the exact application identity with **security find-identity -v -p codes
 
     export MAC_APP_STORE_APPLICATION_IDENTITY='Apple Distribution: YOUR NAME (TEAMID)'
     export MAC_APP_STORE_INSTALLER_IDENTITY='3rd Party Mac Developer Installer: YOUR NAME (TEAMID)'
-    export MAC_APP_STORE_BUILD_NUMBER='1.5.6'
+    export MAC_APP_STORE_BUILD_NUMBER='1.5.8'
     bash scripts/package-mac-app-store.sh \
-      "$HOME/Downloads/VideoScrap2000-1.5.2-osx-universal-store-input.zip" \
+      "$HOME/Downloads/VideoScrap2000-1.5.4-osx-universal-store-input.zip" \
       "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" \
-      "$HOME/Downloads/VideoScrap2000-1.5.2-universal-store.pkg"
+      "$HOME/Downloads/VideoScrap2000-1.5.4-universal-store.pkg"
 
-The release workflow also builds this Store input automatically. Version 1.5.2 uses Store build 1.5.5. It remains an Actions artifact, separate from the public downloads. The Store signing script checks the profile's bundle ID and expiry, embeds the profile, enables App Sandbox, signs native code and the app, and generates the signed .pkg. It preserves the helper entitlements, readable file permissions, certificate checks and quarantine removal required by the previous TestFlight fixes. Signing identities must have their private keys in your Mac's keychain.
+The release workflow also builds this Store input automatically. Version 1.5.4 uses Store build 1.5.8. It remains an Actions artifact, separate from the public downloads. The Store signing script checks the profile's bundle ID and expiry, embeds the profile, enables App Sandbox, signs native code and the app, and generates the signed .pkg. It preserves the helper entitlements, readable file permissions, certificate checks and quarantine removal required by the previous TestFlight fixes. Signing identities must have their private keys in your Mac's keychain.
 
 The Store variant enables outgoing network access and read/write access to folders chosen through the system picker. Security-scoped bookmarks preserve access to configured library folders after restart. GitHub update checks are hidden.
 
