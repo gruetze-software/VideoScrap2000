@@ -69,6 +69,13 @@ class UniversalStoreTests(unittest.TestCase):
             self.merge()
         self.assertFalse(self.output.exists())
 
+    def test_supports_single_file_runtime_without_separate_coreclr(self):
+        for app in (self.arm, self.intel):
+            (app / 'Contents/MacOS/libcoreclr.dylib').unlink()
+        self.merge()
+        self.assertEqual(sum(call[:2] == ['lipo', '-create'] for call in self.calls), 2)
+        self.assertEqual(self.calls[-1][:4], ['codesign', '--verify', '--deep', '--strict'])
+
     def test_preserves_matching_relative_library_links(self):
         for app in (self.arm, self.intel):
             (app / 'Contents/MacOS/libcoreclr-alias.dylib').symlink_to('libcoreclr.dylib')

@@ -69,7 +69,8 @@ def merge_app(arm, intel, output):
             merged.add(relative)
         elif a.read_bytes() != b.read_bytes():
             raise ValueError(f'Non-native Store resource differs: {relative}')
-    for required in ('VideoScrap2000', 'libAvaloniaNative.dylib', 'libcoreclr.dylib'):
+    # Single-file publishing may embed CoreCLR instead of shipping a separate dylib.
+    for required in ('VideoScrap2000', 'libAvaloniaNative.dylib'):
         if Path('Contents/MacOS') / required not in merged:
             raise ValueError(f'Required universal binary missing: {required}')
     subprocess.run(['codesign', '--force', '--sign', '-', str(output)], check=True)
