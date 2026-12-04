@@ -180,7 +180,7 @@ namespace MovieScrap2000
 						OnLogMessage($"Erzeuge neue Nfo-Datei im Ordner '{movieTitleFromFolder}'.", LogLevel.Info, "Scanner");
 
 						// Minimales NFO-Objekt für den Platzhalter erstellen
-                        var inferred = MovieNameParser.Parse(videoFilePath);
+                        var inferred = MovieNameParser.InferFromPath(videoFilePath);
 						movieNfo = new Movie
 						{
 							Title = inferred.Title,

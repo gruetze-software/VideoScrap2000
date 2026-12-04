@@ -91,11 +91,22 @@ namespace MovieScrap2000.TMDbScraper
 
         public async Task<List<SearchMovie>> SearchMoviesAsync(string query, CancellationToken cancellationToken = default, int? year = null, string language = "de-DE")
         {
-            var yearFilter = year.HasValue ? $"&year={year.Value}" : "";
-            using var response = await _httpClient.GetAsync($"search/movie?query={Uri.EscapeDataString(query)}&language={Uri.EscapeDataString(language)}&include_adult=false{yearFilter}", cancellationToken);
-            response.EnsureSuccessStatusCode();
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            return JsonSerializer.Deserialize<SearchContainer<SearchMovie>>(json)?.Results ?? [];
+            var url = $"search/movie?query={Uri.EscapeDataString(query)}&language={Uri.EscapeDataString(language)}&include_adult=false";
+            if (year.HasValue)
+            {
+                var matchingYear = await SearchAsync($"{url}&year={year.Value}");
+                if (matchingYear.Count > 0) return matchingYear;
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            return await SearchAsync(url);
+
+            async Task<List<SearchMovie>> SearchAsync(string requestUri)
+            {
+                using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                var json = await response.Content.ReadAsStringAsync(cancellationToken);
+                return JsonSerializer.Deserialize<SearchContainer<SearchMovie>>(json)?.Results ?? [];
+            }
         }
 
         public async Task<List<SearchTv>> SearchSeriesAsync(string query, string language, CancellationToken token)

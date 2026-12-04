@@ -372,12 +372,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (settings.MovieFolders is not null || MovieFolders.Count > 0)
             loadedMovies = loadedMovies.Where(movie => LibrarySources.ContainsFolder(MovieFolders, movie.FolderPath)).ToList();
         cancellationToken.ThrowIfCancellationRequested();
-        foreach (var movie in loadedMovies.Where(m => m.IsPlaceholder))
-        {
-            var inferred = MovieNameParser.Parse(movie.VideoFilePath);
-            if (!string.IsNullOrWhiteSpace(inferred.Title)) movie.Title = inferred.Title;
-            if (inferred.Year.HasValue) movie.Year = inferred.Year.Value.ToString();
-        }
         // Keep the current list visible until all sort keys and the new/NFO status are known.
         var prepared = 0;
         var progressLock = new object();

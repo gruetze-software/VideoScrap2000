@@ -24,7 +24,7 @@ public partial class ScrapeWindow : Window
         InitializeComponent();
         scraper = new(settings: settings);
         this.language = language;
-        var parsed = MovieNameParser.ParseSearchTitle(title);
+        var parsed = MovieNameParser.ParseSearchTitle(title, extractYear: string.IsNullOrWhiteSpace(year));
         SearchText.Text = string.IsNullOrWhiteSpace(imdb) ? parsed.Title : imdb;
         YearText.Text = string.IsNullOrWhiteSpace(year) ? parsed.Year?.ToString() : year;
         Opened += async (_, _) => await SearchAsync();
@@ -52,7 +52,7 @@ public partial class ScrapeWindow : Window
         StatusText.Text = SelectedProvider + " · " + T("Suche läuft …");
         try
         {
-            var parsedTitle = MovieNameParser.ParseSearchTitle(SearchText.Text);
+            var parsedTitle = MovieNameParser.ParseSearchTitle(SearchText.Text, extractYear: string.IsNullOrWhiteSpace(YearText.Text));
             var query = parsedTitle.Title;
             if (query.Length == 0) { StatusText.Text = T("Kein Treffer"); return; }
             var year = parsedTitle.Year;

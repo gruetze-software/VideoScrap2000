@@ -12,6 +12,34 @@ public sealed class ScanRegressionTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     public ScanRegressionTests() => Directory.CreateDirectory(root);
 
+    [AvaloniaFact]
+    public async Task ScanUsesFolderTitleForNewMoviesAndReloadKeepsSavedNames()
+    {
+        var database = new DatabaseManager(Path.Combine(root, "cache.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        var library = Path.Combine(root, "library");
+        var newFolder = Directory.CreateDirectory(Path.Combine(library, "Avatar (2009) [4K]")).FullName;
+        var existingFolder = Directory.CreateDirectory(Path.Combine(library, "Existing Folder (2010)")).FullName;
+        var newVideo = Path.Combine(newFolder, "movie.mkv");
+        var existingVideo = Path.Combine(existingFolder, "Different Title (2011).mkv");
+        await File.WriteAllBytesAsync(newVideo, [0], Ct);
+        await File.WriteAllBytesAsync(existingVideo, [0], Ct);
+        await metadata.SaveMovieAsync(new Movie { Title = "Saved Title", Year = "2001" }, existingFolder, existingVideo, true, Ct, writeFiles: false);
+
+        var scanner = new MovieManager(metadata);
+        await scanner.ScanDirectoryAsync(library, Ct);
+        Assert.Equal(0, scanner.ScanErrors);
+
+        using var model = new MainViewModel(database, new AppSettings { MovieFolders = [library] });
+        await model.ReloadAsync(Ct);
+        Assert.Collection(model.Movies.OrderBy(movie => movie.Title),
+            movie => Assert.Equal(("Avatar", "2009", newVideo), (movie.Title, movie.Year, movie.VideoFilePath)),
+            movie => Assert.Equal(("Saved Title", "2001", existingVideo), (movie.Title, movie.Year, movie.VideoFilePath)));
+        Assert.Equal(newVideo, Assert.Single(Directory.GetFiles(newFolder)));
+        Assert.Equal(existingVideo, Assert.Single(Directory.GetFiles(existingFolder)));
+    }
+
     [Theory]
     [InlineData("tt1234567")]
     [InlineData("")]
