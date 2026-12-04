@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Combine both Store input bundles before applying the Store signatures."""
 import hashlib
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -17,9 +18,21 @@ def native(path):
 
 
 def merge_app(arm, intel, output):
+    links = []
     for app in (arm, intel):
-        if app.is_symlink() or any(path.is_symlink() for path in app.rglob('*')):
-            raise ValueError('Store input bundles must not contain symbolic links.')
+        if app.is_symlink():
+            raise ValueError('Store input bundle root must not be a symbolic link.')
+        app_links = {}
+        for path in app.rglob('*'):
+            if not path.is_symlink():
+                continue
+            target = Path(os.readlink(path))
+            if target.is_absolute() or not path.resolve().is_relative_to(app.resolve()) or not path.exists():
+                raise ValueError(f'Store input contains an unsafe or broken symbolic link: {path.relative_to(app)}')
+            app_links[path.relative_to(app)] = target
+        links.append(app_links)
+    if links[0] != links[1]:
+        raise ValueError('Store input symbolic links must match.')
     arm_info = plistlib.loads((arm / 'Contents/Info.plist').read_bytes())
     intel_info = plistlib.loads((intel / 'Contents/Info.plist').read_bytes())
     if arm_info != intel_info:
@@ -29,12 +42,12 @@ def merge_app(arm, intel, output):
 
     def files(app):
         return {path.relative_to(app) for path in app.rglob('*')
-                if path.is_file() and '_CodeSignature' not in path.relative_to(app).parts}
+                if path.is_file() and not path.is_symlink() and '_CodeSignature' not in path.relative_to(app).parts}
 
     arm_files, intel_files = files(arm), files(intel)
     if arm_files != intel_files:
         raise ValueError(f'Store input file lists differ: {sorted(map(str, arm_files ^ intel_files))}')
-    shutil.copytree(arm, output)
+    shutil.copytree(arm, output, symlinks=True)
     signature = output / 'Contents/_CodeSignature'
     if signature.exists():
         shutil.rmtree(signature)

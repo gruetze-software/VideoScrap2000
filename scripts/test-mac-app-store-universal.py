@@ -69,6 +69,28 @@ class UniversalStoreTests(unittest.TestCase):
             self.merge()
         self.assertFalse(self.output.exists())
 
+    def test_preserves_matching_relative_library_links(self):
+        for app in (self.arm, self.intel):
+            (app / 'Contents/MacOS/libcoreclr-alias.dylib').symlink_to('libcoreclr.dylib')
+        self.merge()
+        link = self.output / 'Contents/MacOS/libcoreclr-alias.dylib'
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve().read_bytes(), b'\xca\xfe\xba\xbeUniversal')
+        self.assertEqual(sum(call[:2] == ['lipo', '-create'] for call in self.calls), 3)
+
+    def test_rejects_links_outside_bundle(self):
+        outside = self.root / 'outside.dylib'
+        outside.write_bytes(b'Outside')
+        (self.arm / 'Contents/MacOS/outside.dylib').symlink_to('../../../../outside.dylib')
+        with self.assertRaisesRegex(ValueError, 'unsafe or broken symbolic link'):
+            self.merge()
+
+    def test_rejects_mismatched_library_links(self):
+        (self.arm / 'Contents/MacOS/alias.dylib').symlink_to('libcoreclr.dylib')
+        (self.intel / 'Contents/MacOS/alias.dylib').symlink_to('libAvaloniaNative.dylib')
+        with self.assertRaisesRegex(ValueError, 'symbolic links must match'):
+            self.merge()
+
     def test_rejects_mismatched_file_lists(self):
         (self.intel / 'Contents/MacOS/libcoreclr.dylib').unlink()
         with self.assertRaisesRegex(ValueError, 'file lists differ'):
