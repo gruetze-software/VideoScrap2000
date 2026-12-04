@@ -520,6 +520,33 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private bool CanScan() => !IsBusy;
+    public async Task RescanMovieAsync(MovieViewModel movie)
+    {
+        if (IsBusy || IsDemo || !allMovies.Contains(movie)) return;
+        await RunAsync(async token =>
+        {
+            Status = $"{Locale.T("Neu einlesen")}: {movie.Title}";
+            await Task.Run(() => scanner.ScanMovieFolderAsync(movie.FolderPath, token), token);
+            if (scanner.ScanErrors > 0)
+            {
+                Status = $"Scan beendet: {0} Filme, {scanner.ScanErrors} Fehler. Prüfe die betroffenen Ordner.";
+                return;
+            }
+            var refreshed = (await metadata.LoadMoviesAsync([movie.Id])).SingleOrDefault();
+            if (refreshed is null) return;
+            var facts = await Task.Run(() => MovieFileFacts.Read(refreshed.FolderPath, refreshed.VideoFilePath), token);
+            token.ThrowIfCancellationRequested();
+            refreshed.UpdateFileFacts(facts);
+            refreshed.VersionLabel = movie.VersionLabel;
+            allMovies[allMovies.IndexOf(movie)] = refreshed;
+            removedArtwork.Remove(movie.Id);
+            ArtworkPreviewCache.Shared.RefreshFileState();
+            await RefreshActorFilterAsync(token);
+            Filter(SelectedMovie?.Id);
+            Status = "1 Film geladen.";
+        }, reloadAfterCancellation: false);
+    }
+
     public async Task RemoveUnavailableMovieAsync(MovieViewModel movie)
     {
         if (IsBusy || !movie.IsFolderUnavailable || !allMovies.Contains(movie)) return;

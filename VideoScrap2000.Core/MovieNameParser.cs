@@ -19,6 +19,7 @@ public static class MovieNameParser
     private const string Tags = Technical + "|" + Edition + @"|german|english|deutsch|eng|ger|dl|dual(?:[ ._-]?audio)?|multi|dubbed|subbed|proper|repack";
     private const string BracketPattern = @"\((?>[^()]|\((?<round>)|\)(?<-round>))*(?(round)(?!))\)|\[(?>[^\[\]]|\[(?<square>)|\](?<-square>))*(?(square)(?!))\]";
     private static readonly Regex BracketBlocks = new(@"[._]*(?<block>" + BracketPattern + @")[._]*");
+    private static readonly Regex FolderSearchBlocks = new(BracketPattern + @"|\{(?>[^{}]|\{(?<brace>)|\}(?<-brace>))*(?(brace)(?!))\}");
     private static readonly Regex BracketsOrSeparators = new(BracketPattern + @"|(?<!\p{L})(?:\p{L}\.){2,}\p{L}\.?(?!\p{L})|(?<=[\p{L}\p{N}])[._]+(?=[\p{L}\p{N}])");
     private static readonly Regex MetadataBlock = new($@"^(?:{Tags})(?:[ ._+/-]+(?:{Tags}))*$|^(?:release[ ._-]?group[ :_-]+[\w.-]+|yify|yts|rarbg|eztv)$", IgnoreCase);
     private static readonly Regex MetadataSuffix = new($@"(?:^|[ ._-]+)(?<tags>(?:{Tags})(?:[ ._+/-]+(?:{Tags}))*)(?:-[a-z][a-z0-9]*)?$", IgnoreCase);
@@ -28,6 +29,12 @@ public static class MovieNameParser
     private static readonly Regex GenericFolder = new(@"^(?:movies?|filme?|videos?|media|medien|library|bibliothek|downloads?|new folder|neuer ordner|(?:cd|dis[ck])[ ._-]*\d+)$", IgnoreCase);
 
     public static ParsedMovieName ParseSearchTitle(string title, bool extractYear = true) => ParseName(title, releaseName: false, extractYear);
+
+    public static string SearchTitleFromFolder(string folderPath)
+    {
+        var folder = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath));
+        return ParseName(FolderSearchBlocks.Replace(folder, " "), releaseName: true).Title;
+    }
 
     public static ParsedMovieName InferFromPath(string videoPath)
     {

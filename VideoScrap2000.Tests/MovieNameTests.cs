@@ -80,6 +80,20 @@ public class MovieNameTests
     }
 
     [Theory]
+    [InlineData("Lucy (2014) [1080p]", "Lucy")]
+    [InlineData("The Thing (Das Ding) [Edition] {Extra}", "The Thing")]
+    [InlineData("Example (outer (inner)) [outer [inner]] {outer {inner}}", "Example")]
+    [InlineData("Before (ignored) After", "Before After")]
+    [InlineData("Movies", "Movies")]
+    [InlineData("1917 (2019)", "1917")]
+    [InlineData("(2014) [1080p]", "")]
+    public void SearchUsesFolderNameWithoutAnyBracketContents(string folder, string expected)
+    {
+        var path = Path.Combine(Path.GetTempPath(), folder) + Path.DirectorySeparatorChar;
+        Assert.Equal(expected, MovieNameParser.SearchTitleFromFolder(path));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task SearchUsesYearAndRetriesOnlyWhenNoResultsMatch(bool yearMatches)

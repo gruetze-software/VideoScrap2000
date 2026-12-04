@@ -172,9 +172,13 @@ public partial class MainWindow : Window
         if (e.Container is not ListBoxItem { DataContext: MovieViewModel movie } row) return;
         var remove = new MenuItem { DataContext = movie };
         remove.Click += RemoveUnavailableMovie;
-        var menu = new ContextMenu { Items = { remove } };
+        var rescan = new MenuItem { Header = Localization.Locale.T("Neu einlesen") };
+        rescan.Click += async (_, _) => await model.RescanMovieAsync(movie);
+        var menu = new ContextMenu { Items = { rescan, remove } };
         menu.Opening += (_, _) =>
         {
+            rescan.Header = Localization.Locale.T("Neu einlesen");
+            rescan.IsEnabled = !model.IsBusy && !model.IsDemo;
             remove.Header = Localization.Locale.T("Aus Liste entfernen");
             remove.IsEnabled = movie.IsFolderUnavailable;
         };
@@ -398,7 +402,7 @@ public partial class MainWindow : Window
         if (selectedMovie?.FullMovieNFO is not { } nfo) return;
         var firstLookup = (!int.TryParse(nfo.TmdbId, out var existingId) || existingId <= 0)
             && nfo.TmdbIdFromUnique.GetValueOrDefault() <= 0;
-        var dialog = new ScrapeWindow(model.Title, model.Imdb, model.Year, model.MetadataLanguage, model.Scrapers);
+        var dialog = new ScrapeWindow(MovieNameParser.SearchTitleFromFolder(selectedMovie.FolderPath), "", model.Year, model.MetadataLanguage, model.Scrapers);
         await dialog.ShowDialog(this);
         if (dialog.Result is not { } movie || !ReferenceEquals(selectedMovie, model.SelectedMovie)) return;
         model.ApplyScrapedDetails(movie);

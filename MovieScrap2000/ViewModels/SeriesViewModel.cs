@@ -114,6 +114,42 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
 
     partial void OnQueryChanged(string value) => FilterShows(SelectedShow?.Show.FolderPath);
 
+    internal bool CanRescan => !main.IsBusy && !main.IsDemo;
+
+    public async Task RescanShowAsync(SeriesShowRow show, SeriesSeason? season = null)
+    {
+        if (!CanRescan || !allShows.Contains(show)) return;
+        await main.RunAsync(async token =>
+        {
+            main.Status = $"{Locale.T("Neu einlesen")}: {show.Title}";
+            var refreshed = await Task.Run(() => SeriesLibrary.ReadShow(show.Show.FolderPath, token), token);
+            token.ThrowIfCancellationRequested();
+            if (refreshed is null) throw new IOException(Locale.T("Keine Serien gefunden."));
+            ArtworkPreviewCache.Shared.RefreshFileState();
+            if (season?.Number is { } number)
+            {
+                foreach (var episode in show.Episodes.Where(episode => episode.Editor.SeasonNumber == number).ToArray())
+                {
+                    show.PendingEpisodeUpdates.Remove(episode);
+                    show.Episodes.Remove(episode);
+                }
+                foreach (var episode in refreshed.Episodes.Select(episode => new SeriesEpisodeRow(episode))
+                    .Where(episode => episode.Editor.SeasonNumber == number))
+                    show.Episodes.Add(episode);
+                RefreshSeasons();
+                RefreshEpisodes();
+                RefreshArtworkPreviews(refreshTiles: true);
+                OnPropertyChanged(nameof(HasPendingEpisodeUpdates));
+            }
+            else
+            {
+                allShows[allShows.IndexOf(show)] = new(refreshed);
+                FilterShows(SelectedShow?.Show.FolderPath);
+            }
+            main.Status = "Seriensammlung geladen.";
+        }, reloadAfterCancellation: false);
+    }
+
     private void FilterShows(string? selectedPath)
     {
         var previousSelection = SelectedShow;

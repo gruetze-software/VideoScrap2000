@@ -110,6 +110,14 @@ namespace MovieScrap2000
             OnProgressReport(100);
         }
 
+        public async Task ScanMovieFolderAsync(string folderPath, CancellationToken cancellationToken)
+        {
+            scanErrors = 0;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!Directory.Exists(folderPath)) throw new DirectoryNotFoundException(folderPath);
+            await AnalyzeAndSaveMovieFolderAsync(folderPath, cancellationToken);
+        }
+
         private async Task AnalyzeAndSaveMovieFolderAsync(string folderPath, CancellationToken cancellationToken)
 		{
 			// Lokale Variablen

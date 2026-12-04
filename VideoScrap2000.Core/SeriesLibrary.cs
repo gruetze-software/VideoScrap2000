@@ -54,7 +54,7 @@ public static partial class SeriesLibrary
             .ThenBy(show => show.FolderPath, LibrarySources.PathComparer).ToArray();
     }
 
-    private static SeriesShow? ReadShow(string folder, CancellationToken token)
+    public static SeriesShow? ReadShow(string folder, CancellationToken token)
     {
             token.ThrowIfCancellationRequested();
             var nfo = Path.Combine(folder, "tvshow.nfo");

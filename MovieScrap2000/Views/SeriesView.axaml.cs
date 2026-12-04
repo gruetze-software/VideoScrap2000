@@ -21,6 +21,22 @@ public partial class SeriesView : UserControl
     }
     private void StopArtworkDoubleTap(object? sender, TappedEventArgs e) => e.Handled = true;
     public SeriesView() => InitializeComponent();
+    private void PrepareReloadMenu(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (sender is not ContextMenu menu || menu.Items[0] is not MenuItem item) return;
+        item.Header = Locale.T("Neu einlesen");
+        item.IsEnabled = DataContext is SeriesViewModel { CanRescan: true };
+    }
+    private async void ReloadShow(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SeriesViewModel model && (sender as Control)?.DataContext is SeriesShowRow show)
+            await model.RescanShowAsync(show);
+    }
+    private async void ReloadSeason(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SeriesViewModel { SelectedShow: { } show } model)
+            await model.RescanShowAsync(show, model.SelectedSeason);
+    }
     private async void OpenMetadataSource(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is not { } owner) return;
@@ -62,9 +78,9 @@ public partial class SeriesView : UserControl
 
     private async void SearchShow(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not SeriesViewModel { ShowEditor: { } editor } model || TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (DataContext is not SeriesViewModel { ShowEditor: { } editor, SelectedShow: { } show } model || TopLevel.GetTopLevel(this) is not Window owner) return;
         ScrapeWindow? dialog = null;
-        dialog = new ScrapeWindow(editor.Title, (title, token) => model.SearchShowTitlesAsync(title, token, dialog?.SelectedProvider), model.Scrapers);
+        dialog = new ScrapeWindow(MovieNameParser.SearchTitleFromFolder(show.Show.FolderPath), (title, token) => model.SearchShowTitlesAsync(title, token, dialog?.SelectedProvider), model.Scrapers);
         await dialog.ShowDialog(owner);
         if (dialog.SeriesResult is { Id: > 0 } selected && ReferenceEquals(editor, model.ShowEditor))
             await model.ApplyShowMatchAsync(selected.Id, dialog.SelectedProvider);

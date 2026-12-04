@@ -9,6 +9,7 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:SeriesShowRow">
               <Grid ColumnDefinitions="42,10,*" Margin="4,7" ToolTip.Tip="{Binding Show.FolderPath}">
+                <Grid.ContextMenu><ContextMenu Opening="PrepareReloadMenu"><MenuItem Header="{DynamicResource L5118BEF2E502}" Click="ReloadShow"/></ContextMenu></Grid.ContextMenu>
                 <Border Height="63" Classes="card" ClipToBounds="True"><views:MoviePosterThumbnail DataContext="{Binding Poster}" Stretch="UniformToFill"/></Border>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
                   <TextBlock Text="{Binding Editor.Title}" FontWeight="SemiBold" TextWrapping="Wrap" Classes.missing="{Binding !Editor.HasNfo}"/>
@@ -134,6 +135,7 @@
               <Grid RowDefinitions="Auto,*,Auto">
                 <StackPanel Spacing="8">
                   <ComboBox ItemsSource="{Binding Seasons}" SelectedItem="{Binding SelectedSeason}" HorizontalAlignment="Stretch">
+                    <ComboBox.ContextMenu><ContextMenu Opening="PrepareReloadMenu"><MenuItem Header="{DynamicResource L5118BEF2E502}" Click="ReloadSeason"/></ContextMenu></ComboBox.ContextMenu>
                     <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SeriesSeason"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
                 </StackPanel>
@@ -202,6 +204,7 @@
             <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="6,8,0,0">
               <WrapPanel Margin="0,0,0,12">
                 <ComboBox ItemsSource="{Binding Seasons}" SelectedItem="{Binding SelectedSeason}" MinWidth="160" Margin="0,0,8,0" VerticalAlignment="Center">
+                  <ComboBox.ContextMenu><ContextMenu Opening="PrepareReloadMenu"><MenuItem Header="{DynamicResource L5118BEF2E502}" Click="ReloadSeason"/></ContextMenu></ComboBox.ContextMenu>
                   <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SeriesSeason"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
                 </ComboBox>
                 <ComboBox ItemsSource="{Binding SeriesArtworkTypes}" SelectedItem="{Binding ArtworkSearchType}" MinWidth="150" Margin="0,0,8,0" VerticalAlignment="Center">
