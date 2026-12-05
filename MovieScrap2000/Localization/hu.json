@@ -1,4 +1,12 @@
 {
+  "Suchsprache": "Keresés nyelve",
+  "Die TMDB-ID hat Vorrang. Nur ohne Treffer wird nach dem Titel gesucht.": "A TMDB-azonosító elsőbbséget élvez. Cím szerinti keresés csak akkor indul, ha nincs találat.",
+  "Bitte eine gültige TMDB-ID eingeben oder das ID-Feld leeren.": "Adj meg érvényes TMDB-azonosítót, vagy ürítsd ki az azonosítómezőt.",
+  "Ausgewählt: {0}": "Kiválasztva: {0}",
+  "Sprachen filtern …": "Nyelvek szűrése …",
+  "Die Auswahl wird mit den Änderungen des Films gespeichert.": "A választás a film módosításaival együtt kerül mentésre.",
+  "Suchsprache für diesen Film …": "A film keresési nyelve …",
+  "Einstellung verwenden ({0})": "Beállítás használata ({0})",
   "Bitte diese Ordner in den Einstellungen erneut auswählen:": "Válaszd ki újra ezeket a mappákat a Beállításokban:",
   "Der Ordnerzugriff konnte nicht dauerhaft gespeichert werden.": "A mappához való tartós hozzáférést nem sikerült menteni.",
   "Filme in der Sammlung anzeigen": "Filmek megjelenítése a gyűjteményben",

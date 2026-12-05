@@ -14,6 +14,14 @@ public sealed class AppSettings
     public string Language { get; set; } = "System";
     public string MetadataLanguage { get; set; } = "System";
     public string ArtworkLanguage { get; set; } = "System";
+    public List<string> RecentScrapeLanguages { get; set; } = [];
+    public void RememberScrapeLanguage(string language)
+    {
+        if (language == "System" || !LanguagePreferences.ContentLanguages.Contains(language)) return;
+        RecentScrapeLanguages = new[] { language }.Concat(RecentScrapeLanguages ?? [])
+            .Where(code => code != "System" && LanguagePreferences.ContentLanguages.Contains(code))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList();
+    }
     public bool UseFanartBackground { get; set; }
     public int ArtworkOptimizationProfile { get; set; }
     public int TabPosition { get; set; }

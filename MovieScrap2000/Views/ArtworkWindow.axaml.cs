@@ -79,6 +79,7 @@ public partial class ArtworkWindow : Window
     private async Task LoadImagesAsync()
     {
         if (busy || ImageType.SelectedItem is not string type) return;
+        System.Diagnostics.Trace.WriteLine($"[Artwork] Loading type={type}, language={language}.");
         using var loading = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         previewLoading = loading;
         var loadingToken = loading.Token;
@@ -196,16 +197,25 @@ public partial class ArtworkWindow : Window
         {
             if (tvdbMovieImages is null)
             {
-                try
-                {
-                    using var tvdb = new TvdbScraper(scraper.Providers);
-                    tvdbMovieImages = await tvdb.GetMovieArtworkAsync(imdbId, token);
-                }
-                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException ||
-                    ex is OperationCanceledException && !token.IsCancellationRequested)
+                if (!TvdbScraper.HasProjectAccess(scraper.Providers))
                 {
                     tvdbMovieImages = [];
-                    providerError = T("TheTVDB-Bilder konnten nicht geladen werden. Bitte den Zugang in den Einstellungen prüfen.");
+                    providerError = T(TvdbScraper.MissingProjectAccessMessage);
+                    System.Diagnostics.Trace.WriteLine("[Artwork] TheTVDB skipped: project access missing.");
+                }
+                else
+                {
+                    try
+                    {
+                        using var tvdb = new TvdbScraper(scraper.Providers);
+                        tvdbMovieImages = await tvdb.GetMovieArtworkAsync(imdbId, token);
+                    }
+                    catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or InvalidOperationException ||
+                        ex is OperationCanceledException && !token.IsCancellationRequested)
+                    {
+                        tvdbMovieImages = [];
+                        providerError = T("TheTVDB-Bilder konnten nicht geladen werden. Bitte den Zugang in den Einstellungen prüfen.");
+                    }
                 }
             }
             source.AddRange(tvdbMovieImages.Where(image => image.Type == type).Select(image =>

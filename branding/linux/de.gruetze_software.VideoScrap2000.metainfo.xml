@@ -68,6 +68,9 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.5.5" type="stable" date="2026-12-05">
+      <description><p>Add Hungarian, per-movie metadata languages, targeted rescans and Kodi-compatible NFO and cast artwork improvements.</p></description>
+    </release>
     <release version="1.5.4" type="stable" date="2026-12-04">
       <description><p>Improved metadata search, settings previews and reliability.</p></description>
     </release>

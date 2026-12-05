@@ -80,7 +80,6 @@ public class MetadataService : IDisposable
 			using (var command = connection.CreateCommand())
 			{
 				command.CommandText = "SELECT COUNT(Id) FROM Movie LIMIT 1;";
-				DatabaseManager.TraceSql(command, true);
 				// ExecuteScalarAsync wird ausgeführt
 				// Der Rückgabewert muss hier explizit in T (long) konvertiert werden
 				var ret = await command.ExecuteScalarAsync();
@@ -152,7 +151,6 @@ public class MetadataService : IDisposable
 
 				// Logging des vollständigen SQL-Statements (mit substituierten Parametern, wenn möglich)
 				// Dies nutzt die Hilfsmethode, die wir zuvor besprochen haben
-				DatabaseManager.TraceSql(command);
 
 				using (var reader = await command.ExecuteReaderAsync())
 				{
@@ -238,7 +236,6 @@ public class MetadataService : IDisposable
 			{
 				command.CommandText = query;
 				command.Parameters.AddWithValue("@FolderPath", folderPath);
-				DatabaseManager.TraceSql(command, true);
 				// Führe die Skalarabfrage asynchron aus.
 				// Beachten Sie, dass das CancellationToken hier übergeben wird.
 				return await command.ExecuteScalarAsync(cancellationToken);
@@ -270,7 +267,6 @@ public class MetadataService : IDisposable
 				command.Parameters.AddWithValue("@Id", movieId);
 
 				// ExecuteScalarAsync muss hier direkt ausgeführt und awaitet werden.
-				DatabaseManager.TraceSql(command, true);
 				var result = await command.ExecuteScalarAsync();
 				json = result as string;
 			}
@@ -291,7 +287,6 @@ public class MetadataService : IDisposable
 			{
 				command.CommandText = actorQuery;
 				command.Parameters.AddWithValue("@Id", movieId);
-				DatabaseManager.TraceSql(command, true);
 				using (var reader = await command.ExecuteReaderAsync())
 				{
 					while (await reader.ReadAsync())
@@ -340,7 +335,6 @@ public class MetadataService : IDisposable
 				// Parameterbindung schützt vor SQL Injection
 				command.Parameters.AddWithValue("@ActorId", actorId);
 
-				DatabaseManager.TraceSql(command, true);
 
 				using (var reader = await command.ExecuteReaderAsync(cancellationToken))
 				{
@@ -633,7 +627,6 @@ public class MetadataService : IDisposable
 			command.Parameters.AddWithValue("@NowAdded", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
 			command.Parameters.AddWithValue("@NowModified", now);
 
-			DatabaseManager.TraceSql(command, true);
 			// 4. Ausführen und Id abrufen
 			var result = await command.ExecuteScalarAsync();
 
@@ -749,7 +742,6 @@ public class MetadataService : IDisposable
 
 			// Zeitstempel
 			command.Parameters.AddWithValue("@NowModified", now);
-			DatabaseManager.TraceSql(command, true);
 			// 4. Ausführen
 			await command.ExecuteNonQueryAsync(cancellationToken);
 		}
@@ -805,7 +797,6 @@ public class MetadataService : IDisposable
 					cmd.Parameters.AddWithValue("@ActorId", actorId);
 					cmd.Parameters.AddWithValue("@Role", (object?)actor.Role ?? DBNull.Value);
 					cmd.Parameters.AddWithValue("@Order", actor.Order);
-					DatabaseManager.TraceSql(cmd, true);
 					await cmd.ExecuteNonQueryAsync(cancellationToken);
 				}
 
@@ -909,7 +900,6 @@ public class MetadataService : IDisposable
 				command.Transaction = transaction;
 				command.CommandText = deleteQuery;
 				command.Parameters.AddWithValue("@MovieId", movieId);
-				DatabaseManager.TraceSql(command, true);
 				await command.ExecuteNonQueryAsync(cancellationToken);
 			}
 		}
@@ -967,7 +957,6 @@ public class MetadataService : IDisposable
 				command.Transaction = transaction;
 				command.CommandText = upsertQuery;
 				command.Parameters.AddWithValue("@Name", name);
-				DatabaseManager.TraceSql(command, true);
 				await command.ExecuteNonQueryAsync();
 			}
 		}
@@ -1057,7 +1046,6 @@ public class MetadataService : IDisposable
 			for (int i = 0; i < foreignIds.Count; i++)
 				command.Parameters.AddWithValue($"@ForeignId_{i}", foreignIds[i]);
 
-			DatabaseManager.TraceSql(command, true);
 			await command.ExecuteNonQueryAsync();
 		}
 	}
@@ -1131,7 +1119,6 @@ public class MetadataService : IDisposable
             command.Parameters.AddWithValue("@ActorId", actorId);
 
             // Führe den Befehl asynchron aus
-            DatabaseManager.TraceSql(command, true);
             await command.ExecuteNonQueryAsync(cancellationToken);
           }
 
@@ -1219,7 +1206,6 @@ public class MetadataService : IDisposable
       {
         command.CommandText = selectQuery;
         command.Parameters.AddWithValue("@MovieId", movieId);
-        DatabaseManager.TraceSql(command, true);
         // ExecuteReaderAsync wird ausgeführt
         using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
@@ -1277,7 +1263,6 @@ public class MetadataService : IDisposable
                   insertCommand.Parameters.AddWithValue("@Data", imageData);
 
                   // ExecuteNonQueryAsync wird ausgeführt
-                  DatabaseManager.TraceSql(insertCommand, true);
                   await insertCommand.ExecuteNonQueryAsync(cancellationToken);
                 }
 
@@ -1429,7 +1414,6 @@ public class MetadataService : IDisposable
       {
         command.CommandText = selectQuery;
         command.Parameters.AddWithValue("@MovieId", movieId);
-        DatabaseManager.TraceSql(command, true);
         using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
           while (await reader.ReadAsync(cancellationToken))
@@ -1481,7 +1465,6 @@ public class MetadataService : IDisposable
       {
         command.CommandText = selectQuery;
         command.Parameters.AddWithValue("@MovieId", movieId);
-        DatabaseManager.TraceSql(command, true);
         using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
           while (await reader.ReadAsync())
@@ -1553,7 +1536,6 @@ public class MetadataService : IDisposable
         command.CommandText = selectQuery;
         command.Parameters.AddWithValue("@Name", actorName);
         command.Parameters.AddWithValue("@TMDbId", tmdbId);
-        DatabaseManager.TraceSql(command, true);
         using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
           if (await reader.ReadAsync(cancellationToken))
@@ -1604,7 +1586,6 @@ public class MetadataService : IDisposable
                   insertCommand.Parameters.AddWithValue("@Name", actorName);
                   insertCommand.Parameters.AddWithValue("@TMDbId", tmdbId);
                   insertCommand.Parameters.AddWithValue("@Thumb", dataToSave);
-                  DatabaseManager.TraceSql(insertCommand, true);
                   object? result = await insertCommand.ExecuteScalarAsync(cancellationToken);
                   newActorId = Convert.ToInt32(result);
                   transaction.Commit();

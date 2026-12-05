@@ -49,7 +49,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public int TabPosition => Math.Clamp(settings.TabPosition, 0, 2);
     public string MetadataLanguage => LanguagePreferences.ResolveContent(settings.MetadataLanguage);
     public string ArtworkLanguage => LanguagePreferences.ResolveArtwork(settings.ArtworkLanguage, settings.MetadataLanguage);
+    public string MovieMetadataLanguage => LanguagePreferences.ResolveContent(string.IsNullOrWhiteSpace(SelectedMovie?.FullMovieNFO?.ScrapeLanguage)
+        ? settings.MetadataLanguage : SelectedMovie.FullMovieNFO.ScrapeLanguage);
+    public string MovieArtworkLanguage => string.IsNullOrWhiteSpace(SelectedMovie?.FullMovieNFO?.ScrapeLanguage) ? ArtworkLanguage : MovieMetadataLanguage;
+    public string MovieLanguageLabel => Locale.T("Suchsprache") + ": "
+        + System.Globalization.CultureInfo.GetCultureInfo(MovieMetadataLanguage.Split('-')[0]).NativeName + " (" + MovieMetadataLanguage + ")";
+    public void SetMovieScrapeLanguage(string? language)
+    {
+        if (!CanEdit || SelectedMovie?.FullMovieNFO is not { } nfo) return;
+        nfo.ScrapeLanguage = string.IsNullOrWhiteSpace(language) || language == "System" ? null
+            : LanguagePreferences.ContentLanguages.Contains(language) ? language : throw new ArgumentException("Unsupported scraping language.", nameof(language));
+        OnPropertyChanged(nameof(MovieMetadataLanguage));
+        OnPropertyChanged(nameof(MovieArtworkLanguage));
+        OnPropertyChanged(nameof(MovieLanguageLabel));
+    }
     public ScraperSettings Scrapers => settings.Scrapers;
+    internal IReadOnlyList<string> RecentScrapeLanguages => settings.RecentScrapeLanguages ?? [];
+    internal void RememberScrapeLanguage(string language)
+    {
+        if (IsDemo) return;
+        settings.RememberScrapeLanguage(language);
+        try { settings.Save(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.WriteLine(ex); }
+    }
     partial void OnStatusChanged(string value)
     {
         var translated = Locale.T(value);
@@ -198,6 +220,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyDescription));
         TechnicalDetails = Locale.T(TechnicalDetails);
+        OnPropertyChanged(nameof(MovieLanguageLabel));
         Status = Locale.T(Status);
     }
 
@@ -250,6 +273,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ApplyInterfaceLanguage(settings.Language);
         OnPropertyChanged(nameof(MetadataLanguage));
         OnPropertyChanged(nameof(ArtworkLanguage));
+        OnPropertyChanged(nameof(MovieMetadataLanguage));
+        OnPropertyChanged(nameof(MovieArtworkLanguage));
+        OnPropertyChanged(nameof(MovieLanguageLabel));
         LibraryPath = settings.LibraryPath;
         SeriesPath = settings.SeriesPath;
         if (!previousSeries.SequenceEqual(SeriesFolders, LibrarySources.PathComparer)) Series.ResetLibrary();
@@ -365,6 +391,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task ReloadAsync(CancellationToken cancellationToken = default, bool reportProgress = false)
     {
+        System.Diagnostics.Trace.WriteLine("[Library] Loading cached movies: started.");
         var id = SelectedMovie?.Id;
         factsLoading?.Cancel();
         var loadedMovies = await Task.Run(() => metadata.LoadMoviesAsync(), cancellationToken);
@@ -429,6 +456,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 foreach (var movie in duplicates) movie.VersionLabel = movie.FolderPath;
         }
         Filter(id);
+        System.Diagnostics.Trace.WriteLine($"[Library] Loading cached movies: completed; entries={allMovies.Count}.");
     }
 
     private async Task LoadDetailsAsync(MovieViewModel? movie)
@@ -454,6 +482,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (version != selectionVersion) return;
             var nfo = movie.FullMovieNFO ?? new Movie { Title = movie.Title, Year = movie.Year, Plot = movie.Plot };
             movie.FullMovieNFO = nfo;
+            OnPropertyChanged(nameof(MovieMetadataLanguage));
+            OnPropertyChanged(nameof(MovieArtworkLanguage));
+            OnPropertyChanged(nameof(MovieLanguageLabel));
             Title = nfo.Title ?? movie.Title;
             OriginalTitle = nfo.OriginalTitle ?? "";
             Year = nfo.Year ?? movie.Year;
@@ -526,9 +557,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         await RunAsync(async token =>
         {
             Status = $"{Locale.T("Neu einlesen")}: {movie.Title}";
+            System.Diagnostics.Trace.WriteLine($"[Scan] Movie: started; id={movie.Id}.");
             await Task.Run(() => scanner.ScanMovieFolderAsync(movie.FolderPath, token), token);
             if (scanner.ScanErrors > 0)
             {
+                System.Diagnostics.Trace.WriteLine($"[Scan] Movie: completed; entries=0, errors={scanner.ScanErrors}.");
                 Status = $"Scan beendet: {0} Filme, {scanner.ScanErrors} Fehler. Prüfe die betroffenen Ordner.";
                 return;
             }
@@ -544,6 +577,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             await RefreshActorFilterAsync(token);
             Filter(SelectedMovie?.Id);
             Status = "1 Film geladen.";
+            System.Diagnostics.Trace.WriteLine("[Scan] Movie: completed; entries=1.");
         }, reloadAfterCancellation: false);
     }
 
@@ -571,10 +605,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         settings.LibraryPath = LibraryPath;
         if (!IsDemo) settings.Save();
         Status = "Filmsammlung wird eingelesen …";
+        System.Diagnostics.Trace.WriteLine($"[Scan] Movies: started; sources={MovieFolders.Count}.");
         await Task.Run(() => scanner.ScanDirectoriesAsync(MovieFolders, token), token);
         Status = "Filmsammlung wird geladen …";
         ArtworkPreviewCache.Shared.RefreshFileState();
         await ReloadAsync(token, reportProgress: true);
+        System.Diagnostics.Trace.WriteLine($"[Scan] Movies: completed; entries={allMovies.Count}, errors={scanner.ScanErrors}.");
         Status = scanner.ScanErrors == 0 ? $"Scan abgeschlossen. {allMovies.Count} Filme in deiner Sammlung."
             : $"Scan beendet: {allMovies.Count} Filme, {scanner.ScanErrors} Fehler. Prüfe die betroffenen Ordner.";
     });
@@ -701,20 +737,32 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _ => 480
     };
 
-    public async Task RunAsync(Func<CancellationToken, Task> action, bool reloadAfterCancellation = true)
+    public async Task RunAsync(Func<CancellationToken, Task> action, bool reloadAfterCancellation = true,
+        [System.Runtime.CompilerServices.CallerMemberName] string operationName = "")
     {
         if (IsBusy) return;
         using var cts = new CancellationTokenSource(); operation = cts;
         Progress = 0;
         HasScanProgress = false; ScanProgressText = ""; ScanFolder = "";
         IsBusy = true;
-        try { await action(cts.Token); }
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        System.Diagnostics.Trace.WriteLine($"[Operation] {operationName}: started.");
+        try
+        {
+            await action(cts.Token);
+            System.Diagnostics.Trace.WriteLine($"[Operation] {operationName}: completed in {timer.ElapsedMilliseconds} ms.");
+        }
         catch (OperationCanceledException)
         {
+            System.Diagnostics.Trace.WriteLine($"[Operation] {operationName}: cancelled.");
             if (reloadAfterCancellation) await ReloadAsync();
             Status = "Vorgang abgebrochen.";
         }
-        catch (Exception ex) { Status = Utils.GetExcMsg(ex); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Operation] {operationName}: failed ({ex.GetType().Name}): {ex.Message}");
+            Status = Utils.GetExcMsg(ex);
+        }
         finally { operation = null; IsBusy = false; Progress = 0; HasScanProgress = false; ScanProgressText = ""; ScanFolder = ""; }
     }
     public void Dispose()

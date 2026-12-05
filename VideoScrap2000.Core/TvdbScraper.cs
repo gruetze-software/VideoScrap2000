@@ -9,6 +9,8 @@ namespace MovieScrap2000;
 
 public sealed class TvdbScraper : IDisposable
 {
+    public const string MissingProjectAccessMessage = "Der TheTVDB-Projektzugang fehlt in diesem Build. Bitte eine offizielle Version verwenden.";
+    public static bool HasProjectAccess(ScraperSettings settings) => settings.EnableTvdb && !string.IsNullOrWhiteSpace(ProjectApiKeys.Tvdb(settings.TvdbApiKey));
     private readonly HttpClient client;
     private readonly ScraperSettings settings;
     private string? bearer;
@@ -36,7 +38,7 @@ public sealed class TvdbScraper : IDisposable
     {
         if (!settings.EnableTvdb) throw new InvalidOperationException("Bitte TheTVDB in den Scraper-Einstellungen aktivieren.");
         var key = ProjectApiKeys.Tvdb(settings.TvdbApiKey);
-        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException("Der TheTVDB-Projektzugang fehlt in diesem Build. Bitte eine offizielle Version verwenden.");
+        if (string.IsNullOrWhiteSpace(key)) throw new InvalidOperationException(MissingProjectAccessMessage);
         var credentials = new Dictionary<string, string> { ["apikey"] = key };
         if (!string.IsNullOrWhiteSpace(settings.TvdbPin)) credentials["pin"] = settings.TvdbPin;
         using var response = await client.PostAsJsonAsync("login", credentials, token);
@@ -65,7 +67,12 @@ public sealed class TvdbScraper : IDisposable
     }
     public async Task<IReadOnlyList<TvdbArtwork>> GetMovieArtworkAsync(string imdbId, CancellationToken token)
     {
-        if (!settings.EnableTvdb || !imdbId.StartsWith("tt", StringComparison.OrdinalIgnoreCase) ||
+        if (!HasProjectAccess(settings))
+        {
+            System.Diagnostics.Trace.WriteLine("[TheTVDB] Skipping optional movie artwork: provider disabled or project access missing.");
+            return [];
+        }
+        if (!imdbId.StartsWith("tt", StringComparison.OrdinalIgnoreCase) ||
             imdbId.Length <= 2 || !imdbId[2..].All(char.IsAsciiDigit)) return [];
 
         try

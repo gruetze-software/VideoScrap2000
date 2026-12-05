@@ -13,31 +13,44 @@ public partial class ScrapeWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? posterLoading;
     private bool busy;
-    private readonly string language;
+    private TMDbMovie? movieById;
+    private (string? Title, string? Year, string? Id)? searchParameters;
+    private readonly string defaultLanguage;
+    private readonly ScrapeLanguageChoices languageChoices;
     private readonly Func<string, CancellationToken, Task<IReadOnlyList<SearchTv>>>? seriesSearch;
     public TMDbMovie? Result { get; private set; }
     public SearchTv? SeriesResult { get; private set; }
     public string SelectedProvider => SourcePicker.SelectedItem as string ?? "TMDB";
+    public string? LanguageOverride => languageChoices.SelectedCode;
+    public string SelectedLanguage => LanguageOverride is { } code ? LanguagePreferences.ResolveContent(code) : defaultLanguage;
     public ScrapeWindow() : this("", "") { }
-    public ScrapeWindow(string title, string imdb, string year = "", string language = "de-DE", ScraperSettings? settings = null)
+    public ScrapeWindow(string title, string imdb, string year = "", string language = "de-DE", ScraperSettings? settings = null,
+        string? languageOverride = null, TMDbScraperManager? scraper = null,
+        IEnumerable<string>? recentLanguages = null, Action<string>? rememberLanguage = null, int? tmdbId = null)
     {
         InitializeComponent();
-        scraper = new(settings: settings);
-        this.language = language;
+        this.scraper = scraper ?? new(settings: settings);
+        defaultLanguage = LanguagePreferences.ResolveContent(language);
+        languageChoices = new(LanguagePicker, LanguageFilter, defaultLanguage, languageOverride, recentLanguages, rememberLanguage, InvalidateSearch);
         var parsed = MovieNameParser.ParseSearchTitle(title, extractYear: string.IsNullOrWhiteSpace(year));
         SearchText.Text = string.IsNullOrWhiteSpace(imdb) ? parsed.Title : imdb;
         YearText.Text = string.IsNullOrWhiteSpace(year) ? parsed.Year?.ToString() : year;
-        Opened += async (_, _) => await SearchAsync();
-        Closed += (_, _) => { lifetime.Cancel(); ClearResults(); scraper.Dispose(); };
+        TmdbIdText.Text = tmdbId is > 0 ? tmdbId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        ToolTip.SetTip(TmdbIdText, T("Die TMDB-ID hat Vorrang. Nur ohne Treffer wird nach dem Titel gesucht."));
+        Closed += (_, _) => { lifetime.Cancel(); ClearResults(); this.scraper.Dispose(); };
     }
-    internal ScrapeWindow(string title, Func<string, CancellationToken, Task<IReadOnlyList<SearchTv>>> search, ScraperSettings? settings = null)
-        : this(title, "", settings: settings)
+    internal ScrapeWindow(string title, Func<string, CancellationToken, Task<IReadOnlyList<SearchTv>>> search, ScraperSettings? settings = null,
+        string language = "de-DE")
+        : this(title, "", language: language, settings: settings)
     {
         seriesSearch = search;
+        LanguageSettings.IsVisible = false;
         SearchText.PlaceholderText = T("Serientitel");
         YearText.Text = "";
         YearText.IsVisible = false;
         SearchForm.ColumnDefinitions[1].Width = new Avalonia.Controls.GridLength(0);
+        TmdbIdText.IsVisible = false;
+        SearchForm.ColumnDefinitions[2].Width = new Avalonia.Controls.GridLength(0);
         SourcePicker.ItemsSource = settings?.EnableTvdb == true ? new[] { "TMDB", "TheTVDB" } : new[] { "TMDB" };
         SourcePicker.SelectedItem = settings?.EnableTvdb == true ? settings.SeriesProvider : "TMDB";
         SourcePicker.IsVisible = true;
@@ -46,30 +59,60 @@ public partial class ScrapeWindow : Window
 
     private async Task SearchAsync()
     {
-        if (busy || string.IsNullOrWhiteSpace(SearchText.Text)) return;
-        busy = true; SearchButton.IsEnabled = false; AcceptButton.IsEnabled = false; SourcePicker.IsEnabled = false;
+        if (busy || string.IsNullOrWhiteSpace(SearchText.Text) && string.IsNullOrWhiteSpace(TmdbIdText.Text)) return;
+        searchParameters = (SearchText.Text, YearText.Text, TmdbIdText.Text);
+        busy = true; SearchButton.IsEnabled = false; AcceptButton.IsEnabled = false; SourcePicker.IsEnabled = false; LanguagePicker.IsEnabled = false; LanguageFilter.IsEnabled = false;
+        SearchText.IsEnabled = YearText.IsEnabled = TmdbIdText.IsEnabled = false;
         ClearResults();
         StatusText.Text = SelectedProvider + " · " + T("Suche läuft …");
         try
         {
-            var parsedTitle = MovieNameParser.ParseSearchTitle(SearchText.Text, extractYear: string.IsNullOrWhiteSpace(YearText.Text));
+            int? requestedId = null;
+            if (seriesSearch is null && !string.IsNullOrWhiteSpace(TmdbIdText.Text))
+            {
+                if (!int.TryParse(TmdbIdText.Text.Trim(), out var parsedId) || parsedId <= 0)
+                { StatusText.Text = T("Bitte eine gültige TMDB-ID eingeben oder das ID-Feld leeren."); return; }
+                requestedId = parsedId;
+            }
+            var parsedTitle = MovieNameParser.ParseSearchTitle(SearchText.Text ?? "", extractYear: string.IsNullOrWhiteSpace(YearText.Text));
             var query = parsedTitle.Title;
-            if (query.Length == 0) { StatusText.Text = T("Kein Treffer"); return; }
+            if (query.Length == 0 && requestedId is null) { StatusText.Text = T("Kein Treffer"); return; }
             var year = parsedTitle.Year;
+            var validYear = true;
             if (!string.IsNullOrWhiteSpace(YearText.Text))
             {
                 if (!int.TryParse(YearText.Text, out var parsed) || parsed < 1888 || parsed > DateTime.UtcNow.Year + 1)
-                { StatusText.Text = T("Bitte ein gültiges Erscheinungsjahr eingeben oder das Jahr leeren."); return; }
-                year = parsed;
+                    validYear = false;
+                else year = parsed;
             }
-            IReadOnlyList<SearchMovieTvBase> results;
-            if (seriesSearch is not null)
-                results = await seriesSearch(query, lifetime.Token).WaitAsync(lifetime.Token);
-            else
-                results = query.StartsWith("tt", StringComparison.OrdinalIgnoreCase)
-                    ? await scraper.FindMovieByImdbIdAsync(query, language).WaitAsync(lifetime.Token)
-                    : await scraper.SearchMoviesAsync(query, lifetime.Token, year, language);
+            IReadOnlyList<SearchMovieTvBase> results = [];
+            System.Diagnostics.Trace.WriteLine($"[Search] {SelectedProvider}: query='{query}', id={requestedId?.ToString() ?? "none"}, language={SelectedLanguage}, year={year?.ToString() ?? "any"}.");
+            if (SelectedProvider == "TheTVDB" && !TvdbScraper.HasProjectAccess(scraper.Providers))
+            {
+                StatusText.Text = T(TvdbScraper.MissingProjectAccessMessage);
+                System.Diagnostics.Trace.WriteLine("[Search] TheTVDB skipped: project access missing.");
+                return;
+            }
+            if (requestedId is { } id)
+            {
+                movieById = await scraper.GetMovieFullDetailsAsync(id, SelectedLanguage).WaitAsync(lifetime.Token);
+                if (movieById is { } exact)
+                    results = [new SearchMovie { Id = exact.Id, Title = exact.Title, OriginalTitle = exact.OriginalTitle, ReleaseDate = exact.ReleaseDate, PosterPath = exact.PosterPath }];
+                else System.Diagnostics.Trace.WriteLine("[Search] TMDB ID not found; falling back to the title when available.");
+            }
+            if (movieById is null && query.Length > 0)
+            {
+                if (!validYear)
+                { StatusText.Text = T("Bitte ein gültiges Erscheinungsjahr eingeben oder das Jahr leeren."); return; }
+                if (seriesSearch is not null)
+                    results = await seriesSearch(query, lifetime.Token).WaitAsync(lifetime.Token);
+                else
+                    results = query.StartsWith("tt", StringComparison.OrdinalIgnoreCase)
+                        ? await scraper.FindMovieByImdbIdAsync(query, SelectedLanguage).WaitAsync(lifetime.Token)
+                        : await scraper.SearchMoviesAsync(query, lifetime.Token, year, SelectedLanguage);
+            }
             lifetime.Token.ThrowIfCancellationRequested();
+            System.Diagnostics.Trace.WriteLine($"[Search] {SelectedProvider}: {results.Count} result(s).");
             var rows = results.Select(movie => new MovieSearchResult(movie)).ToArray();
             Results.ItemsSource = rows;
             if (rows.Length > 0) Results.SelectedIndex = 0;
@@ -95,10 +138,17 @@ public partial class ScrapeWindow : Window
             System.Diagnostics.Trace.WriteLine(ex);
             StatusText.Text = T("Die Suche konnte nicht abgeschlossen werden. Bitte erneut versuchen.");
         }
-        finally { busy = false; SearchButton.IsEnabled = true; SourcePicker.IsEnabled = true; AcceptButton.IsEnabled = Results.SelectedItem is MovieSearchResult; }
+        finally
+        {
+            busy = false;
+            SearchButton.IsEnabled = SourcePicker.IsEnabled = LanguagePicker.IsEnabled = LanguageFilter.IsEnabled = true;
+            SearchText.IsEnabled = YearText.IsEnabled = TmdbIdText.IsEnabled = true;
+            AcceptButton.IsEnabled = Results.SelectedItem is MovieSearchResult;
+        }
     }
     private void ClearResults()
     {
+        movieById = null;
         posterLoading?.Cancel();
         posterLoading?.Dispose();
         posterLoading = null;
@@ -139,29 +189,46 @@ public partial class ScrapeWindow : Window
         catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); }
     }
     private void SelectionChanged(object? sender, SelectionChangedEventArgs e) => AcceptButton.IsEnabled = !busy && Results.SelectedItem is MovieSearchResult;
-    private async void SourceChanged(object? sender, SelectionChangedEventArgs e)
+    private void InvalidateSearch()
     {
-        if (IsVisible && seriesSearch is not null) await SearchAsync();
+        if (!IsVisible || busy) return;
+        ClearResults();
+        AcceptButton.IsEnabled = false;
+        StatusText.Text = "";
+    }
+    private void SourceChanged(object? sender, SelectionChangedEventArgs e) => InvalidateSearch();
+    private void SearchParametersChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (searchParameters is { } previous && previous != (SearchText.Text, YearText.Text, TmdbIdText.Text)) InvalidateSearch();
     }
     private async void Accept(object? sender, RoutedEventArgs e)
     {
         if (busy || Results.SelectedItem is not MovieSearchResult row) return;
+        System.Diagnostics.Trace.WriteLine($"[Search] Accepting {SelectedProvider} id={row.Movie.Id}, language={SelectedLanguage}.");
         if (row.Movie is SearchTv show)
         {
             SeriesResult = show;
             Close();
             return;
         }
-        busy = true; AcceptButton.IsEnabled = false; SearchButton.IsEnabled = false;
+        busy = true; AcceptButton.IsEnabled = false; SearchButton.IsEnabled = false; LanguagePicker.IsEnabled = false; LanguageFilter.IsEnabled = false;
+        SearchText.IsEnabled = YearText.IsEnabled = TmdbIdText.IsEnabled = false;
         StatusText.Text = T("Filmdetails werden geladen …");
         try
         {
-            Result = await scraper.GetMovieFullDetailsAsync(row.Movie.Id, language).WaitAsync(lifetime.Token);
+            Result = movieById?.Id == row.Movie.Id ? movieById
+                : await scraper.GetMovieFullDetailsAsync(row.Movie.Id, SelectedLanguage).WaitAsync(lifetime.Token);
             if (Result is not null) Close(); else StatusText.Text = T("Für diesen Film wurden keine Details gefunden.");
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { StatusText.Text = T(ex.Message); }
-        finally { busy = false; SearchButton.IsEnabled = true; AcceptButton.IsEnabled = true; }
+        finally
+        {
+            busy = false;
+            SearchButton.IsEnabled = LanguagePicker.IsEnabled = LanguageFilter.IsEnabled = true;
+            SearchText.IsEnabled = YearText.IsEnabled = TmdbIdText.IsEnabled = true;
+            AcceptButton.IsEnabled = true;
+        }
     }
     private void Cancel(object? sender, RoutedEventArgs e) => Close();
 }

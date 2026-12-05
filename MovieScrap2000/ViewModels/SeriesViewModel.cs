@@ -22,6 +22,16 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
     internal void RefreshTabPosition() => OnPropertyChanged(nameof(TabPosition));
     internal bool CanSearchActorPortraits => !main.IsDemo && Scrapers.EnableTmdbArtwork;
     internal string ArtworkLanguage => main.ArtworkLanguage;
+    internal string MetadataLanguage => main.MetadataLanguage;
+    private string TvdbAccessIssue => main.Scrapers.EnableTvdb ? TvdbScraper.MissingProjectAccessMessage
+        : "Bitte TheTVDB in den Scraper-Einstellungen aktivieren.";
+    private bool RequireTvdbAccess()
+    {
+        if (TvdbScraper.HasProjectAccess(main.Scrapers)) return true;
+        main.Status = Locale.T(TvdbAccessIssue);
+        System.Diagnostics.Trace.WriteLine("[TheTVDB] Operation skipped: provider disabled or project access missing.");
+        return false;
+    }
     internal ArtworkProfile ActorPortraitProfile => (ArtworkProfile)main.ArtworkOptimizationProfile;
     public bool IsTvdbSource => ShowEditor?.MetadataProvider == "TheTVDB";
     public string EpisodeSearchLabel => Locale.T(IsTvdbSource ? "Episode bei TheTVDB suchen" : "Episode bei TMDB suchen");
@@ -88,6 +98,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
         await main.RunAsync(async token =>
         {
             main.Status = "Serien werden eingelesen …";
+            System.Diagnostics.Trace.WriteLine($"[Scan] Series: started; sources={paths.Length}.");
             var errors = 0;
             var shows = await Task.Run(() => SeriesLibrary.ScanRoots(paths, token,
                 (path, error) =>
@@ -107,6 +118,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
             allShows = shows;
             scannedPath = sourceKey;
             FilterShows(previous);
+            System.Diagnostics.Trace.WriteLine($"[Scan] Series: completed; entries={shows.Count}, episodes={shows.Sum(show => show.Episodes.Count)}, errors={errors}.");
             main.Status = errors > 0 ? Locale.T($"Serienscan beendet: {shows.Count} Serien, {errors} Fehler. Prüfe die Quellen.")
                 : shows.Count == 0 ? "Keine Serien gefunden." : "Seriensammlung geladen.";
         }, reloadAfterCancellation: false);
@@ -122,6 +134,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
         await main.RunAsync(async token =>
         {
             main.Status = $"{Locale.T("Neu einlesen")}: {show.Title}";
+            System.Diagnostics.Trace.WriteLine($"[Scan] Series reload: started; season={season?.Number?.ToString() ?? "all"}.");
             var refreshed = await Task.Run(() => SeriesLibrary.ReadShow(show.Show.FolderPath, token), token);
             token.ThrowIfCancellationRequested();
             if (refreshed is null) throw new IOException(Locale.T("Keine Serien gefunden."));
@@ -147,6 +160,8 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
                 FilterShows(SelectedShow?.Show.FolderPath);
             }
             main.Status = "Seriensammlung geladen.";
+            var entries = season?.Number is { } selectedSeason ? show.Episodes.Count(episode => episode.Editor.SeasonNumber == selectedSeason) : 1;
+            System.Diagnostics.Trace.WriteLine($"[Scan] Series reload: completed; entries={entries}, episodes={refreshed.Episodes.Count}.");
         }, reloadAfterCancellation: false);
     }
 
@@ -379,6 +394,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
         if (query.Length == 0) return [];
         if ((provider ?? main.Scrapers.SeriesProvider) == "TheTVDB")
         {
+            if (!RequireTvdbAccess()) return [];
             using var tvdb = new TvdbScraper(main.Scrapers);
             return await tvdb.SearchAsync(query, main.MetadataLanguage, token);
         }
@@ -389,6 +405,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
     public async Task ApplyShowMatchAsync(int id, string provider = "TMDB")
     {
         if (UseDemoData()) return;
+        if (provider == "TheTVDB" && !RequireTvdbAccess()) return;
         if (SelectedShow is not { } show) return;
         await main.RunAsync(async token =>
         {
@@ -434,6 +451,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
             try
             {
                 await ReadEpisodeMediaAsync(row, token);
+                if (useTvdb && !RequireTvdbAccess()) return;
                 var result = useTvdb ? await tvdb.GetEpisodeAsync(id, season, number, main.MetadataLanguage, token)
                     : await scraper.GetEpisodeDetailsAsync(id, season, number, main.MetadataLanguage, token);
                 token.ThrowIfCancellationRequested();
@@ -471,6 +489,7 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
             using var scraper = CreateScraper();
             using var tvdb = new TvdbScraper(main.Scrapers);
             var tvmaze = CreateTvmazeLookup(show, token);
+            var accessAvailable = !useTvdb || RequireTvdbAccess();
             var loaded = 0;
             try
             {
@@ -484,6 +503,11 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
                         if (await ReadEpisodeMediaAsync(row, token)) show.PendingEpisodeUpdates.Add(row);
                     }
                     JsonElement season;
+                    if (!accessAvailable)
+                    {
+                        main.Progress = (index + 1) * 100 / groups.Length;
+                        continue;
+                    }
                     try { season = useTvdb ? await tvdb.GetSeasonAsync(id, group.Key, main.MetadataLanguage, token)
                         : await scraper.GetSeasonDetailsAsync(id, group.Key, main.MetadataLanguage, token); }
                     catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
@@ -506,7 +530,8 @@ public partial class SeriesViewModel(MainViewModel main, Func<TMDbScraperManager
                     }
                     main.Progress = (index + 1) * 100 / groups.Length;
                 }
-                main.Status = $"{loaded} Episoden übernommen, {show.Episodes.Count - loaded} übersprungen.";
+                main.Status = accessAvailable ? $"{loaded} Episoden übernommen, {show.Episodes.Count - loaded} übersprungen."
+                    : Locale.T(TvdbAccessIssue);
             }
             finally { OnPropertyChanged(nameof(HasPendingEpisodeUpdates)); }
         }, reloadAfterCancellation: false);

@@ -21,6 +21,8 @@ public sealed class SeriesSearchDialogTests
         dialog.Show();
         try
         {
+            Assert.Empty(queries);
+            dialog.FindControl<Button>("SearchButton")!.RaiseEvent(new(Button.ClickEvent));
             Assert.Equal(["Scoopy Doo"], queries);
             Assert.True(dialog.IsVisible);
             Assert.False(dialog.FindControl<TextBox>("YearText")!.IsVisible);
@@ -51,6 +53,8 @@ public sealed class SeriesSearchDialogTests
             return Array.Empty<SearchTv>();
         });
         dialog.Show();
+        Assert.False(searchToken.CanBeCanceled);
+        dialog.FindControl<Button>("SearchButton")!.RaiseEvent(new(Button.ClickEvent));
         Assert.True(searchToken.CanBeCanceled);
         dialog.Close();
         Assert.True(searchToken.IsCancellationRequested);

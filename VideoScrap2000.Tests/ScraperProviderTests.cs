@@ -130,6 +130,25 @@ public sealed class ScraperProviderTests
     }
 
     [Fact]
+    public async Task OptionalTvdbArtworkSkipsUnavailableAccessWithoutAuthenticating()
+    {
+        var settings = new ScraperSettings { EnableTvdb = false, TvdbApiKey = "project" };
+        Assert.False(TvdbScraper.HasProjectAccess(settings));
+        Assert.True(TvdbScraper.HasProjectAccess(new() { EnableTvdb = true, TvdbApiKey = "project" }));
+        foreach (var enabled in new[] { false, true })
+        {
+            settings = new() { EnableTvdb = enabled };
+            var available = enabled && !string.IsNullOrWhiteSpace(ProjectApiKeys.Tvdb());
+            Assert.Equal(available, TvdbScraper.HasProjectAccess(settings));
+            if (available) continue;
+            var handler = new TvdbHandler();
+            using var provider = new TvdbScraper(settings, new(handler));
+            Assert.Empty(await provider.GetMovieArtworkAsync("tt26584495", TestContext.Current.CancellationToken));
+            Assert.Empty(handler.Urls);
+        }
+    }
+
+    [Fact]
     public async Task TvdbMovieArtworkResolvesTheMovieByImdbIdAndMapsSupportedImages()
     {
         var handler = new TvdbHandler();
@@ -156,7 +175,11 @@ public sealed class ScraperProviderTests
         dialog.Show();
         try
         {
+            Assert.Empty(queries);
+            dialog.FindControl<Button>("SearchButton")!.RaiseEvent(new(Button.ClickEvent));
             dialog.FindControl<ComboBox>("SourcePicker")!.SelectedItem = "TheTVDB";
+            Assert.Equal(new[] { "TMDB" }, queries);
+            dialog.FindControl<Button>("SearchButton")!.RaiseEvent(new(Button.ClickEvent));
             Assert.Equal(new[] { "TMDB", "TheTVDB" }, queries);
         }
         finally { dialog.Close(); }

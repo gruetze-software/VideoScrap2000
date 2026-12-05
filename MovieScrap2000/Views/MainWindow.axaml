@@ -108,7 +108,11 @@
                     <views:MediaBadgesView Grid.Column="1" Info="{Binding MediaInfo}" FilePath="{Binding SelectedMovie.VideoFilePath}" MaxWidth="350"/>
                   </Grid>
                   <TextBlock Text="{Binding Tagline}" Classes="secondary" FontStyle="Italic" TextWrapping="Wrap"/>
-                  <TextBlock Text="{DynamicResource LD92244697AF0}" Classes="label"/><TextBox Text="{Binding OriginalTitle}" IsEnabled="{Binding CanEdit}"/>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{DynamicResource LD92244697AF0}" Classes="label" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" x:Name="MovieLanguageInfo" Text="{Binding MovieLanguageLabel}" Classes="secondary" FontSize="11" MaxWidth="180" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding MovieLanguageLabel}" VerticalAlignment="Center"/>
+                  </Grid>
+                  <TextBox Text="{Binding OriginalTitle}" IsEnabled="{Binding CanEdit}"/>
                   <Grid ColumnDefinitions="100,12,*,12,*">
                     <StackPanel><TextBlock Text="{DynamicResource LED1AD93B8967}" Classes="label"/><TextBox Text="{Binding Year}" IsEnabled="{Binding CanEdit}"/></StackPanel>
                     <StackPanel Grid.Column="2"><TextBlock Text="{DynamicResource L6AAA60B94AF9}" Classes="label"/>

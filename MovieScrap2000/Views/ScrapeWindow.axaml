@@ -1,8 +1,20 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="using:VideoScrap2000.Views"
         x:Class="VideoScrap2000.Views.ScrapeWindow" x:CompileBindings="False" Title="{DynamicResource LF5009A6C802B}" Width="760" Height="580" MinWidth="580" MinHeight="450" WindowStartupLocation="CenterOwner">
   <Grid Margin="24" RowDefinitions="Auto,Auto,*,Auto,Auto">
-    <ComboBox x:Name="SourcePicker" IsVisible="False" Margin="0,0,0,12" SelectionChanged="SourceChanged"/>
-    <Grid Grid.Row="1" x:Name="SearchForm" ColumnDefinitions="*,90,Auto"><TextBox x:Name="SearchText" PlaceholderText="{DynamicResource L21F8BCCC0C75}"/><TextBox Grid.Column="1" x:Name="YearText" PlaceholderText="{DynamicResource LED1AD93B8967}" AutomationProperties.Name="{DynamicResource L5ABCD5D493B6}" Margin="8,0,0,0"/><Button Grid.Column="2" x:Name="SearchButton" Content="{DynamicResource LDD097E77DD73}" Click="Search" Classes="primary" Margin="10,0,0,0"/></Grid>
+    <StackPanel Margin="0,0,0,12" Spacing="8">
+      <Grid x:Name="LanguageSettings" ColumnDefinitions="Auto,240,8,*">
+        <TextBlock Text="{DynamicResource LD6E41C5E13E0}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <ComboBox Grid.Column="1" x:Name="LanguagePicker" Width="240" HorizontalAlignment="Left"/>
+        <TextBox Grid.Column="3" x:Name="LanguageFilter" MaxWidth="180" HorizontalAlignment="Left" PlaceholderText="{DynamicResource L418C3E47656B}" AutomationProperties.Name="{DynamicResource L418C3E47656B}"/>
+      </Grid>
+      <ComboBox x:Name="SourcePicker" IsVisible="False" SelectionChanged="SourceChanged"/>
+    </StackPanel>
+    <Grid Grid.Row="1" x:Name="SearchForm" ColumnDefinitions="*,80,100,Auto">
+      <TextBox x:Name="SearchText" PlaceholderText="{DynamicResource L21F8BCCC0C75}" TextChanged="SearchParametersChanged"/>
+      <TextBox Grid.Column="1" x:Name="YearText" PlaceholderText="{DynamicResource LED1AD93B8967}" AutomationProperties.Name="{DynamicResource L5ABCD5D493B6}" Margin="8,0,0,0" TextChanged="SearchParametersChanged"/>
+      <TextBox Grid.Column="2" x:Name="TmdbIdText" PlaceholderText="{DynamicResource L9A9E55D41F32}" AutomationProperties.Name="{DynamicResource L9A9E55D41F32}" Margin="8,0,0,0" TextChanged="SearchParametersChanged"/>
+      <Button Grid.Column="3" x:Name="SearchButton" Content="{DynamicResource LDD097E77DD73}" Click="Search" Classes="primary" Margin="10,0,0,0"/>
+    </Grid>
     <ListBox Grid.Row="2" x:Name="Results" Margin="0,16" SelectionChanged="SelectionChanged">
       <ListBox.ItemTemplate>
         <DataTemplate DataType="views:MovieSearchResult">

@@ -14,6 +14,9 @@ namespace MovieScrap2000
 	[XmlRoot("movie")]
 	public class Movie
 	{
+        [XmlElement("videoscrap2000-scrape-language")]
+        public string? ScrapeLanguage { get; set; }
+
 		// --- Neue IDs ---
 		[XmlElement("id")]
 		public string? Id { get; set; } // IMDb ID des Scrapers

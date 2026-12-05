@@ -26,17 +26,18 @@ namespace MovieScrap2000
     // Öffentliche Methode zum Initialisieren der Datenbank
     public async Task InitializeDatabaseAsync()
     {
+      Trace.WriteLine("[Database] Initializing cache.");
       string creationSql = GetCreationSQL();
       await ExecuteAsync(async connection =>
       {
         using (var command = connection.CreateCommand())
         {
           command.CommandText = creationSql;
-          DatabaseManager.TraceSql(command, true);
           await command.ExecuteNonQueryAsync();
         }
         await MigrateMovieIdentityAsync(connection);
       });
+      Trace.WriteLine($"[Database] Cache ready; schema {SchemaVersion}.");
     }
 
     private async Task MigrateMovieIdentityAsync(SqliteConnection connection)
@@ -353,61 +354,5 @@ CREATE TABLE IF NOT EXISTS ImageCache (
 );";
     }
 
-    public static void TraceSql(SqliteCommand command, bool interpolate = false)
-    {
-      interpolate = false;
-      var parameterList = new List<string>();
-      var traceSql = command.CommandText;
-
-      foreach (SqliteParameter p in command.Parameters)
-      {
-        string valueString;
-
-        // Wertbehandlung für NULL und DBNull
-        if (p.Value == DBNull.Value || p.Value == null)
-        {
-          valueString = "NULL";
-        }
-        // Behandelt Strings und DateTime (mit Anführungszeichen)
-        else if (p.Value is string s)
-        {
-          // Doppeltes Anführungszeichen, um SQL-Syntax zu erhalten
-          valueString = $"'{s.Replace("'", "''")}'";
-        }
-        else if (p.Value is DateTime dt)
-        {
-          // SQLite-freundliches Format für Datum/Zeit
-          valueString = $"'{dt:yyyy-MM-dd HH:mm:ss}'";
-        }
-        // Behandelt Byte-Arrays (BLOBs)
-        else if (p.Value is byte[] bytes)
-        {
-          valueString = $"BLOB[{bytes.Length} bytes]";
-        }
-        else
-        {
-          // Numerische oder andere skalare Werte
-          valueString = p.Value.ToString() ?? "NULL";
-        }
-
-        parameterList.Add($"{p.ParameterName}={valueString}");
-
-        // Führt die Ersetzung im SQL-String durch (nur für den Trace!)
-        if (interpolate)
-        {
-          // Ersetzt NUR, wenn der Platzhalter als ganzes Wort vorkommt, um '@TMDbId' nicht in '@TM' zu zerlegen.
-          traceSql = traceSql.Replace(p.ParameterName, valueString);
-        }
-      }
-
-      if (interpolate)
-      {
-        Trace.WriteLine($"{traceSql}");
-      }
-      else
-      {
-        Trace.WriteLine($"SQL: {command.CommandText} | Params: {string.Join(", ", parameterList)}");
-      }
-    }
   }
 }

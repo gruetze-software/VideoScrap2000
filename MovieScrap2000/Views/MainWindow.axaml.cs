@@ -174,15 +174,31 @@ public partial class MainWindow : Window
         remove.Click += RemoveUnavailableMovie;
         var rescan = new MenuItem { Header = Localization.Locale.T("Neu einlesen") };
         rescan.Click += async (_, _) => await model.RescanMovieAsync(movie);
-        var menu = new ContextMenu { Items = { rescan, remove } };
+        var language = new MenuItem { Header = Localization.Locale.T("Suchsprache für diesen Film …") };
+        language.Click += async (_, _) => await ChooseMovieLanguageAsync(movie);
+        var menu = new ContextMenu { Items = { rescan, language, remove } };
         menu.Opening += (_, _) =>
         {
             rescan.Header = Localization.Locale.T("Neu einlesen");
             rescan.IsEnabled = !model.IsBusy && !model.IsDemo;
+            language.Header = Localization.Locale.T("Suchsprache für diesen Film …");
+            language.IsEnabled = !model.IsBusy && !model.IsDemo;
             remove.Header = Localization.Locale.T("Aus Liste entfernen");
             remove.IsEnabled = movie.IsFolderUnavailable;
         };
         row.ContextMenu = menu;
+    }
+
+    private async Task ChooseMovieLanguageAsync(MovieViewModel movie)
+    {
+        if (model.IsBusy || model.IsDemo) return;
+        model.SelectedMovie = movie;
+        await model.ArtworkLoadingTask;
+        if (!ReferenceEquals(movie, model.SelectedMovie) || !model.CanEdit) return;
+        var dialog = new MovieLanguageWindow(model.MetadataLanguage, movie.FullMovieNFO?.ScrapeLanguage,
+            model.RecentScrapeLanguages, model.RememberScrapeLanguage);
+        await dialog.ShowDialog(this);
+        if (dialog.IsAccepted && ReferenceEquals(movie, model.SelectedMovie)) model.SetMovieScrapeLanguage(dialog.LanguageOverride);
     }
 
     private void PrepareActorRow(object? sender, ContainerPreparedEventArgs e)
@@ -237,7 +253,7 @@ public partial class MainWindow : Window
     {
         if (!model.CanEdit) return;
         var dialog = new ActorEditWindow(new ActorEditor { Order = model.Actors.Count }, model.SelectedMovie?.FolderPath,
-            model.IsDemo ? null : model.Scrapers, model.ArtworkLanguage, (ArtworkProfile)model.ArtworkOptimizationProfile);
+            model.IsDemo ? null : model.Scrapers, model.MovieArtworkLanguage, (ArtworkProfile)model.ArtworkOptimizationProfile);
         await dialog.ShowDialog(this);
         if (!dialog.IsAccepted) return;
         model.Actors.Add(dialog.Draft); model.SelectedActors.Clear(); model.SelectedActors.Add(dialog.Draft);
@@ -246,7 +262,7 @@ public partial class MainWindow : Window
     {
         if (!model.CanEdit) return;
         var dialog = new ActorEditWindow(actor, model.SelectedMovie?.FolderPath,
-            model.IsDemo ? null : model.Scrapers, model.ArtworkLanguage, (ArtworkProfile)model.ArtworkOptimizationProfile);
+            model.IsDemo ? null : model.Scrapers, model.MovieArtworkLanguage, (ArtworkProfile)model.ArtworkOptimizationProfile);
         await dialog.ShowDialog(this);
         if (!dialog.IsAccepted) return;
         actor.ApplyDraft(dialog.Draft);
@@ -358,7 +374,7 @@ public partial class MainWindow : Window
     private async Task ShowArtworkDialogAsync(int id, string requestedType, MovieViewModel selectedMovie, IReadOnlySet<string>? automaticTypes)
     {
         var dialog = new ArtworkWindow(id, requestedType, scraper: new TMDbScraperManager(settings: model.Scrapers),
-            language: model.ArtworkLanguage, automaticTypes: automaticTypes, imdbId: model.Imdb.Trim(), metadataLanguage: model.MetadataLanguage);
+            language: model.MovieArtworkLanguage, automaticTypes: automaticTypes, imdbId: model.Imdb.Trim(), metadataLanguage: model.MovieMetadataLanguage);
         await dialog.ShowDialog(this);
         if (!dialog.IsAccepted || !ReferenceEquals(selectedMovie, model.SelectedMovie)) return;
         var imported = 0;
@@ -384,8 +400,8 @@ public partial class MainWindow : Window
         }
 
         const int maxLength = 239;
-        var targetLanguage = System.Globalization.CultureInfo.GetCultureInfo(model.MetadataLanguage).EnglishName;
-        var instruction = model.MetadataLanguage.StartsWith("de", StringComparison.OrdinalIgnoreCase)
+        var targetLanguage = System.Globalization.CultureInfo.GetCultureInfo(model.MovieMetadataLanguage).EnglishName;
+        var instruction = model.MovieMetadataLanguage.StartsWith("de", StringComparison.OrdinalIgnoreCase)
             ? $"Fasse die folgende Filmhandlung spoilerfrei auf Deutsch in höchstens {maxLength} Zeichen inklusive Leerzeichen zusammen. Verwende nur Informationen aus der Handlung. Gib nur die Kurzbeschreibung aus."
             : $"Summarize the following movie plot in {targetLanguage} in at most {maxLength} characters including spaces. Avoid spoilers and use only facts from the plot. Return only the plot outline.";
 
@@ -418,12 +434,19 @@ public partial class MainWindow : Window
         if (selectedMovie?.FullMovieNFO is not { } nfo) return;
         var firstLookup = (!int.TryParse(nfo.TmdbId, out var existingId) || existingId <= 0)
             && nfo.TmdbIdFromUnique.GetValueOrDefault() <= 0;
-        var dialog = new ScrapeWindow(MovieNameParser.SearchTitleFromFolder(selectedMovie.FolderPath), "", model.Year, model.MetadataLanguage, model.Scrapers);
+        var previousArtworkLanguage = model.MovieArtworkLanguage;
+        var title = firstLookup && selectedMovie.MissingMetadata
+            ? MovieNameParser.SearchTitleFromFolder(selectedMovie.FolderPath) : model.Title;
+        var tmdbId = existingId > 0 ? existingId : nfo.TmdbIdFromUnique.GetValueOrDefault();
+        var dialog = new ScrapeWindow(title, "", model.Year, model.MetadataLanguage, model.Scrapers,
+            languageOverride: nfo.ScrapeLanguage, recentLanguages: model.RecentScrapeLanguages, rememberLanguage: model.RememberScrapeLanguage,
+            tmdbId: tmdbId > 0 ? tmdbId : null);
         await dialog.ShowDialog(this);
         if (dialog.Result is not { } movie || !ReferenceEquals(selectedMovie, model.SelectedMovie)) return;
+        model.SetMovieScrapeLanguage(dialog.LanguageOverride);
         model.ApplyScrapedDetails(movie);
         if (movie.Id <= 0) return;
 
-        await ImportOnlineArtworkAsync(movie.Id, "Alle", automatic: true, firstLookup: firstLookup);
+        await ImportOnlineArtworkAsync(movie.Id, "Alle", automatic: previousArtworkLanguage == model.MovieArtworkLanguage, firstLookup: firstLookup);
     }
 }

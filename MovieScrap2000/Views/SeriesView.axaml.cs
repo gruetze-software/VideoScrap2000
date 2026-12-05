@@ -103,7 +103,8 @@ public partial class SeriesView : UserControl
     {
         if (DataContext is not SeriesViewModel { ShowEditor: { } editor, SelectedShow: { } show } model || TopLevel.GetTopLevel(this) is not Window owner) return;
         ScrapeWindow? dialog = null;
-        dialog = new ScrapeWindow(MovieNameParser.SearchTitleFromFolder(show.Show.FolderPath), (title, token) => model.SearchShowTitlesAsync(title, token, dialog?.SelectedProvider), model.Scrapers);
+        dialog = new ScrapeWindow(MovieNameParser.SearchTitleFromFolder(show.Show.FolderPath), (title, token) => model.SearchShowTitlesAsync(title, token, dialog?.SelectedProvider), model.Scrapers,
+            language: model.MetadataLanguage);
         await dialog.ShowDialog(owner);
         if (dialog.SeriesResult is { Id: > 0 } selected && ReferenceEquals(editor, model.ShowEditor))
             await model.ApplyShowMatchAsync(selected.Id, dialog.SelectedProvider);

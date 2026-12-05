@@ -91,12 +91,14 @@ namespace MovieScrap2000.TMDbScraper
 
         public async Task<List<SearchMovie>> SearchMoviesAsync(string query, CancellationToken cancellationToken = default, int? year = null, string language = "de-DE")
         {
+            Trace.WriteLine($"[TMDB] Movie search: query='{query}', language={language}, year={year?.ToString() ?? "any"}.");
             var url = $"search/movie?query={Uri.EscapeDataString(query)}&language={Uri.EscapeDataString(language)}&include_adult=false";
             if (year.HasValue)
             {
                 var matchingYear = await SearchAsync($"{url}&year={year.Value}");
                 if (matchingYear.Count > 0) return matchingYear;
                 cancellationToken.ThrowIfCancellationRequested();
+                Trace.WriteLine("[TMDB] No matches with year filter; retrying without year.");
             }
             return await SearchAsync(url);
 
@@ -105,12 +107,15 @@ namespace MovieScrap2000.TMDbScraper
                 using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 var json = await response.Content.ReadAsStringAsync(cancellationToken);
-                return JsonSerializer.Deserialize<SearchContainer<SearchMovie>>(json)?.Results ?? [];
+                var movies = JsonSerializer.Deserialize<SearchContainer<SearchMovie>>(json)?.Results ?? [];
+                Trace.WriteLine($"[TMDB] Movie search returned {movies.Count} result(s).");
+                return movies;
             }
         }
 
         public async Task<List<SearchTv>> SearchSeriesAsync(string query, string language, CancellationToken token)
         {
+            Trace.WriteLine($"[TMDB] Series search: query='{query}', language={language}.");
             using var response = await _httpClient.GetAsync($"search/tv?query={Uri.EscapeDataString(query)}&language={Uri.EscapeDataString(language)}&include_adult=false", token);
             response.EnsureSuccessStatusCode();
             return JsonSerializer.Deserialize<SearchContainer<SearchTv>>(await response.Content.ReadAsStringAsync(token))?.Results ?? [];
@@ -219,6 +224,7 @@ namespace MovieScrap2000.TMDbScraper
 
 		public async Task<TMDbMovie?> GetMovieFullDetailsAsync(int tmdbId, string language = "de")
 		{
+            Trace.WriteLine($"[TMDB] Loading movie details: id={tmdbId}, language={language}.");
 			if (tmdbId <= 0)
 			{
 				return null;
@@ -232,7 +238,12 @@ namespace MovieScrap2000.TMDbScraper
 			try
 			{
 				// 2. HTTP-Anfrage senden und Erfolg prüfen
-				HttpResponseMessage response = await _httpClient.GetAsync(url);
+				using var response = await _httpClient.GetAsync(url);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    Trace.WriteLine($"[TMDB] No movie found for id={tmdbId}.");
+                    return null;
+                }
 				response.EnsureSuccessStatusCode();
 
 				// 3. JSON-String lesen und deserialisieren
@@ -248,7 +259,7 @@ namespace MovieScrap2000.TMDbScraper
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine($"Fehler beim Abrufen der Details für TMDb ID {tmdbId}: {ex.Message}");
+				Trace.WriteLine($"[TMDB] Loading movie id={tmdbId} failed: {ex.Message}");
 				throw;
 			}
 		}

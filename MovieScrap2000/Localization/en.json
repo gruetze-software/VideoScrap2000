@@ -1,4 +1,12 @@
 {
+  "Suchsprache": "Search language",
+  "Die TMDB-ID hat Vorrang. Nur ohne Treffer wird nach dem Titel gesucht.": "The TMDB ID takes priority. The title is searched only if no match is found.",
+  "Bitte eine gültige TMDB-ID eingeben oder das ID-Feld leeren.": "Enter a valid TMDB ID or clear the ID field.",
+  "Ausgewählt: {0}": "Selected: {0}",
+  "Sprachen filtern …": "Filter languages …",
+  "Die Auswahl wird mit den Änderungen des Films gespeichert.": "The selection is saved with the movie's changes.",
+  "Suchsprache für diesen Film …": "Search language for this movie …",
+  "Einstellung verwenden ({0})": "Use setting ({0})",
   "Bitte diese Ordner in den Einstellungen erneut auswählen:": "Please select these folders again in Settings:",
   "Der Ordnerzugriff konnte nicht dauerhaft gespeichert werden.": "Persistent access to the folder could not be saved.",
   "Filme in der Sammlung anzeigen": "Show movies in collection",
