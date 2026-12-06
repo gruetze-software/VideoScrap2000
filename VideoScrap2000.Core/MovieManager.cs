@@ -197,7 +197,7 @@ namespace MovieScrap2000
 						movieNfo = new Movie
 						{
 							Title = inferred.Title,
-							Plot = "Metadaten müssen noch durch Scraping geladen werden.",
+							Plot = "",
 							Year = inferred.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture)
 						};
 					}

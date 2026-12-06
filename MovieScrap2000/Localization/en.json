@@ -405,6 +405,8 @@
   "Debug-Protokoll gespeichert.": "Debug log saved.",
   "Debug-Protokoll konnte nicht gespeichert werden: {0}": "Could not save debug log: {0}",
   "Dateistatus wird im Hintergrund geprüft: {0} von {1} Einträgen": "Checking file status in the background: {0} of {1} entries",
+  "Der gespeicherte Ordnerzugriff konnte nicht aktiviert werden.": "The saved folder permission could not be activated.",
+  "Metadaten müssen noch durch Scraping geladen werden.": "Use Find metadata to load this movie's details.",
   "Bilddateien": "Image files",
   "Gib zuerst den Namen des Darstellers ein.": "Enter the cast member's name first.",
   "Darsteller wird bei TMDB gesucht …": "Searching TMDB for the cast member …",

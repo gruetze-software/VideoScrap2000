@@ -10,11 +10,13 @@ public partial class SettingsWindow : Window
     private readonly MainViewModel? main;
     private readonly SettingsViewModel draft;
     private bool saved;
+    private bool saving;
     public bool SwitchDemoRequested { get; private set; }
     public SettingsWindow() : this(null) { }
     public SettingsWindow(MainViewModel? main)
     {
         InitializeComponent();
+        Closing += (_, e) => { if (saving) e.Cancel = true; };
         this.main = main;
         draft = new() { IsDemo = main?.IsDemo ?? false, LibraryPath = main?.LibraryPath ?? "", SeriesPath = main?.SeriesPath ?? "", ThemeIndex = main?.ThemeIndex ?? 0,
             LanguageIndex = main?.LanguageIndex ?? 0, MetadataLanguageIndex = main?.MetadataLanguageIndex ?? 0, ArtworkLanguageIndex = main?.ArtworkLanguageIndex ?? 0,
@@ -83,10 +85,15 @@ public partial class SettingsWindow : Window
     private async void ChooseSeries(object? sender, RoutedEventArgs e) => await ChooseAsync(true);
     private void RemoveMovies(object? sender, RoutedEventArgs e) => RemoveSelected(MovieSources, draft.MovieFolders);
     private void RemoveSeries(object? sender, RoutedEventArgs e) => RemoveSelected(SeriesSources, draft.SeriesFolders);
-    private static void RemoveSelected(ListBox list, System.Collections.ObjectModel.ObservableCollection<string> paths)
+    private void RemoveSelected(ListBox list, System.Collections.ObjectModel.ObservableCollection<string> paths)
     {
         var index = list.SelectedIndex;
-        foreach (var path in list.SelectedItems!.OfType<string>().ToArray()) paths.Remove(path);
+        foreach (var path in list.SelectedItems!.OfType<string>().ToArray())
+        {
+            paths.Remove(path);
+            if (ReferenceEquals(list, MovieSources)) draft.MovieSourceModes.Remove(path);
+        }
+        if (ReferenceEquals(list, MovieSources)) draft.SelectedMovieFolder = draft.MovieFolders.FirstOrDefault();
         if (paths.Count > 0) { list.SelectedIndex = Math.Clamp(index, 0, paths.Count - 1); ListSelection.FocusSelectedItem(list); }
     }
     private void SourcesKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
@@ -95,18 +102,28 @@ public partial class SettingsWindow : Window
         RemoveSelected(list, ReferenceEquals(list, MovieSources) ? draft.MovieFolders : draft.SeriesFolders);
         e.Handled = true;
     }
-    private void Save(object? sender, RoutedEventArgs e)
+    private async void Save(object? sender, RoutedEventArgs e)
     {
+        if (saving) return;
+        saving = true;
+        IsEnabled = false;
         try
         {
             var modes = new Dictionary<string, MovieSourceMode>(draft.MovieSourceModes, LibrarySources.PathComparer);
             foreach (var source in draft.MovieFolders)
                 modes.TryAdd(source, draft.IncludeMovieFoldersWithoutVideo ? MovieSourceMode.Folder : MovieSourceMode.File);
             main?.ApplySettings(draft.MovieFolders, draft.SeriesFolders, draft.ThemeIndex, draft.LanguageIndex, draft.MetadataLanguageIndex, draft.ArtworkLanguageIndex, draft.UseFanartBackground, draft.ArtworkOptimizationProfile, draft.Scrapers, tabPosition: draft.TabPosition, includeMovieFoldersWithoutVideo: false, movieSourceModes: modes);
+            if (main is not null && !main.IsDemo)
+            {
+                await main.RemoveUnconfiguredCachedMoviesAsync();
+                await MacFolderAccess.ForgetUnconfiguredAsync(main.MovieFolders.Concat(main.SeriesFolders));
+            }
             saved = true;
+            saving = false;
             Close();
         }
         catch (Exception ex) { draft.Status = $"Einstellungen konnten nicht gespeichert werden: {ex.Message}"; }
+        finally { saving = false; IsEnabled = true; }
     }
     private async void ConfigureScrapers(object? sender, RoutedEventArgs e)
     {

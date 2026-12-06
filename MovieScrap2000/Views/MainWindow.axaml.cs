@@ -51,10 +51,12 @@ public partial class MainWindow : Window
         model.ThemeRequested = ApplyTheme;
         ApplyTheme(MainViewModel.ThemeFromIndex(model.ThemeIndex));
         model.PropertyChanged += OnModelPropertyChanged;
+        var retainsFolderAccess = initialize && !model.IsDemo;
+        if (retainsFolderAccess) MacFolderAccess.Retain();
         if (initialize) Opened += async (_, _) =>
         {
             string? accessError = null;
-            try { await MacFolderAccess.RestoreAsync(StorageProvider, model.MovieFolders.Concat(model.SeriesFolders)); }
+            try { if (!model.IsDemo) await MacFolderAccess.RestoreAsync(StorageProvider, model.MovieFolders.Concat(model.SeriesFolders)); }
             catch (Exception ex) { accessError = ex.Message; }
             await model.InitializeAsync();
             if (accessError is not null) model.Status = accessError;
@@ -72,7 +74,7 @@ public partial class MainWindow : Window
             SaveWindowPlacement();
             model.PropertyChanged -= OnModelPropertyChanged;
             model.Dispose();
-            MacFolderAccess.Release();
+            if (retainsFolderAccess) MacFolderAccess.Release();
         };
     }
     private async void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

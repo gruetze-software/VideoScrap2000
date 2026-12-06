@@ -409,6 +409,8 @@
   "Der Filmordner ist nicht erreichbar. Es wurden keine Dateien gespeichert.": "A film mappája nem érhető el. Nem történt fájlmentés.",
   "Enthält Zeitmessungen, Fehlermeldungen, Filmtitel und lokale Dateipfade aus der aktuellen Sitzung.": "Az aktuális munkamenet időméréseit, hibáit, filmcímeit és helyi fájlútvonalait tartalmazza.",
   "Dateistatus wird im Hintergrund geprüft: {0} von {1} Einträgen": "Fájlállapot ellenőrzése a háttérben: {0} / {1} bejegyzés",
+  "Der gespeicherte Ordnerzugriff konnte nicht aktiviert werden.": "A mentett mappahozzáférés nem aktiválható.",
+  "Metadaten müssen noch durch Scraping geladen werden.": "A film adatainak betöltéséhez használd a Metaadatok keresése funkciót.",
   "Debug-Protokoll gespeichert.": "Hibakeresési napló mentve.",
   "Debug-Protokoll konnte nicht gespeichert werden: {0}": "A hibakeresési napló nem menthető: {0}"
 }

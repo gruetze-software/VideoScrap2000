@@ -13,6 +13,45 @@ public sealed class ScanRegressionTests : IDisposable
     public ScanRegressionTests() => Directory.CreateDirectory(root);
 
     [AvaloniaFact]
+    public async Task ScrapingHintIsLocalizedWithoutBecomingMovieMetadata()
+    {
+        const string legacyHint = "Metadaten müssen noch durch Scraping geladen werden.";
+        var token = TestContext.Current.CancellationToken;
+        var library = Directory.CreateDirectory(Path.Combine(root, "library")).FullName;
+        var fresh = Directory.CreateDirectory(Path.Combine(library, "Fresh")).FullName;
+        var legacy = Directory.CreateDirectory(Path.Combine(library, "Legacy")).FullName;
+        var real = Directory.CreateDirectory(Path.Combine(library, "Real")).FullName;
+        foreach (var folder in new[] { fresh, legacy, real })
+            await File.WriteAllBytesAsync(Path.Combine(folder, "video.mkv"), [], token);
+        await File.WriteAllTextAsync(Path.Combine(legacy, "movie.nfo"), $"<movie><title>Legacy</title><plot>{legacyHint}</plot></movie>", token);
+        await File.WriteAllTextAsync(Path.Combine(real, "movie.nfo"), "<movie><title>Real</title><plot>Eine echte deutsche Inhaltsangabe.</plot></movie>", token);
+        var database = new DatabaseManager(Path.Combine(root, "hint.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        await new MovieManager(metadata).ScanDirectoryAsync(library, token);
+        using var model = new MainViewModel(database, new AppSettings { MovieFolders = [library], Language = "en" });
+        await model.ReloadAsync(token);
+        await model.ArtworkLoadingTask;
+        foreach (var folder in new[] { fresh, legacy })
+        {
+            model.SelectedMovie = model.Movies.Single(movie => movie.FolderPath == folder);
+            await model.ArtworkLoadingTask;
+            Assert.Empty(model.Plot);
+            Assert.Equal("Use Find metadata to load this movie's details.", model.PlotPlaceholder);
+        }
+        model.ApplyInterfaceLanguage("de");
+        Assert.Equal(legacyHint, model.PlotPlaceholder);
+        model.ApplyInterfaceLanguage("en");
+        model.SelectedMovie = model.Movies.Single(movie => movie.FolderPath == real);
+        await model.ArtworkLoadingTask;
+        Assert.Equal("Eine echte deutsche Inhaltsangabe.", model.Plot);
+        Assert.Empty(model.PlotPlaceholder);
+        var placeholder = (await metadata.LoadMoviesAsync()).Single(movie => movie.FolderPath == fresh);
+        await placeholder.LoadFullDetailsAsync(metadata);
+        Assert.True(string.IsNullOrEmpty(placeholder.FullMovieNFO!.Plot));
+    }
+
+    [AvaloniaFact]
     public async Task ScanUsesFolderTitleForNewMoviesAndReloadKeepsSavedNames()
     {
         var database = new DatabaseManager(Path.Combine(root, "cache.sqlite"));

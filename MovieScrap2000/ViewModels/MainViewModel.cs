@@ -27,6 +27,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     internal Task TechnicalDetailsLoadingTask { get; private set; } = Task.CompletedTask;
     private CancellationTokenSource? factsLoading;
     internal Task FileFactsLoadingTask { get; private set; } = Task.CompletedTask;
+    private const string PlaceholderPlotText = "Metadaten müssen noch durch Scraping geladen werden.";
+    public string PlotPlaceholder => SelectedMovie is { } movie &&
+        (movie.IsPlaceholder || movie.FullMovieNFO?.Plot == PlaceholderPlotText)
+        ? Locale.T(PlaceholderPlotText) : "";
     internal void StartBackgroundFileChecks() => FileFactsLoadingTask = RefreshFileFactsAsync(reorder: false);
     [ObservableProperty] private bool isCheckingFiles;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FileCheckInfo))] private int fileCheckCompleted;
@@ -229,6 +233,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         appliedInterfaceLanguage = preference;
         foreach (var movie in allMovies) movie.UpdateFileFacts(movie.FileFacts);
         OnPropertyChanged(nameof(CountLabel));
+        OnPropertyChanged(nameof(PlotPlaceholder));
         OnPropertyChanged(nameof(FileCheckInfo));
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyDescription));
@@ -354,6 +359,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 IsCheckingFiles = false;
             }
         }
+    }
+    internal async Task RemoveUnconfiguredCachedMoviesAsync()
+    {
+        if (IsDemo) return;
+        var sources = MovieFolders.ToArray();
+        await Task.Run(async () =>
+        {
+            var cached = await metadata.LoadMoviesAsync();
+            foreach (var movie in cached)
+                if (!LibrarySources.ContainsFolder(sources, movie.FolderPath))
+                {
+                    await metadata.RemoveCachedMovieAsync(movie.Id, CancellationToken.None);
+                    ArtworkPreviewCache.Shared.InvalidateFolder(movie.FolderPath);
+                }
+        });
     }
     partial void OnIsBusyChanged(bool value)
     {
@@ -546,7 +566,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             OriginalTitle = nfo.OriginalTitle ?? "";
             Year = nfo.Year ?? movie.Year;
             Genres = nfo.DisplayGenres ?? movie.GenresString.Replace(", ", "; ");
-            Plot = nfo.Plot ?? movie.Plot;
+            var plot = nfo.Plot ?? movie.Plot;
+            Plot = plot == PlaceholderPlotText ? "" : plot;
+            OnPropertyChanged(nameof(PlotPlaceholder));
             Tagline = nfo.Tagline ?? "";
             Imdb = nfo.Id ?? nfo.ImdbIdFromUnique ?? "";
             Directors = nfo.DisplayDirectors ?? "";

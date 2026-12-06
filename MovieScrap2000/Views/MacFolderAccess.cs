@@ -6,9 +6,12 @@ namespace VideoScrap2000.Views;
 
 internal static class MacFolderAccess
 {
-    private static readonly List<IStorageFolder> OpenFolders = [];
+    private static readonly Dictionary<string, IDisposable> OpenScopes = [];
     private static readonly Dictionary<string, string> Bookmarks = [];
+    private static int users;
     private static string FilePath => Path.Combine(Utils.GetOptionsPath(), "folder-bookmarks.json");
+
+    internal static void Retain() => users++;
 
     internal static async Task RestoreAsync(IStorageProvider storage, IEnumerable<string> configuredFolders)
     {
@@ -21,13 +24,21 @@ internal static class MacFolderAccess
         {
             try
             {
+                if (OpenScopes.ContainsKey(path)) continue;
                 if (!Bookmarks.TryGetValue(path, out var bookmark) ||
-                    await storage.OpenFolderBookmarkAsync(bookmark) is not { } folder)
+                    string.IsNullOrEmpty(bookmark))
                 {
                     errors.Add(path);
                     continue;
                 }
-                OpenFolders.Add(folder);
+                var scope = MacSecurityScope.Open(bookmark);
+                try
+                {
+                    using var folder = await storage.OpenFolderBookmarkAsync(bookmark);
+                    if (folder is null) throw new IOException(path);
+                    OpenScopes[path] = scope;
+                }
+                catch { scope.Dispose(); throw; }
             }
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex); errors.Add(path); }
         }
@@ -42,8 +53,15 @@ internal static class MacFolderAccess
         var bookmark = await folder.SaveBookmarkAsync();
         if (string.IsNullOrEmpty(bookmark))
             throw new IOException(Localization.Locale.T("Der Ordnerzugriff konnte nicht dauerhaft gespeichert werden."));
+        var scope = MacSecurityScope.Open(bookmark);
+        if (OpenScopes.Remove(path, out var previous)) previous.Dispose();
+        OpenScopes[path] = scope;
         Bookmarks[path] = bookmark;
-        OpenFolders.Add(folder);
+        await SaveBookmarksAsync();
+    }
+
+    private static async Task SaveBookmarksAsync()
+    {
         var temporary = FilePath + ".tmp";
         await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(Bookmarks));
         if (OperatingSystem.IsMacOS())
@@ -53,8 +71,21 @@ internal static class MacFolderAccess
 
     internal static void Release()
     {
-        foreach (var folder in OpenFolders) folder.Dispose();
-        OpenFolders.Clear();
+        if (users > 0 && --users > 0) return;
+        foreach (var scope in OpenScopes.Values) scope.Dispose();
+        OpenScopes.Clear();
         Bookmarks.Clear();
+    }
+
+    internal static async Task ForgetUnconfiguredAsync(IEnumerable<string> configuredFolders)
+    {
+        if (!ReleaseUpdateCheck.IsMacAppStore) return;
+        var configured = configuredFolders.ToHashSet(StringComparer.Ordinal);
+        foreach (var path in Bookmarks.Keys.Where(path => !configured.Contains(path)).ToArray())
+        {
+            Bookmarks.Remove(path);
+            if (OpenScopes.Remove(path, out var scope)) scope.Dispose();
+        }
+        await SaveBookmarksAsync();
     }
 }

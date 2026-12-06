@@ -157,7 +157,7 @@
                       <Button x:Name="OutlinePromptButton" Grid.Column="1" Content="{DynamicResource LD6C4E9CF2F24}" Click="OpenOutlinePrompt" IsEnabled="{Binding CanGenerateOutline}" MinWidth="180" Padding="16,9" Margin="12,4,0,4" ToolTip.Tip="{DynamicResource LD9EF63997D25}"/>
                     </Grid>
                     <TextBox Text="{Binding Outline}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70"/>
-                    <TextBlock Text="{DynamicResource L5C9FECD4DF0A}" Classes="label"/><TextBox Text="{Binding Plot}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"/>
+                    <TextBlock Text="{DynamicResource L5C9FECD4DF0A}" Classes="label"/><TextBox Text="{Binding Plot}" PlaceholderText="{Binding PlotPlaceholder}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"/>
                   </StackPanel>
                 </TabItem>
                 <TabItem Header="{DynamicResource L425D57FA4B15}">
