@@ -71,13 +71,14 @@ public class MovieSortingTests
                 var video = Path.Combine(folder, name + ".mkv"); File.WriteAllBytes(video, [0]);
                 File.SetLastWriteTime(video, new DateTime(2020, 1, day));
                 await service.SaveMovieAsync(new Movie { Title = name, Year = year }, folder, video, false, TestContext.Current.CancellationToken);
-                if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) File.SetCreationTimeUtc(Path.Combine(folder, "movie.nfo"), new DateTime(2024, 1, day, 0, 0, 0, DateTimeKind.Utc));
+                if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) File.SetCreationTimeUtc(Path.ChangeExtension(video, ".nfo"), new DateTime(2024, 1, day, 0, 0, 0, DateTimeKind.Utc));
             }
-            DateTime NfoCreation(string name) => File.GetCreationTimeUtc(Path.Combine(root, name, "movie.nfo"));
+            DateTime NfoCreation(string name) => File.GetCreationTimeUtc(Path.Combine(root, name, name + ".nfo"));
             DateTime? Captured(string name) => MovieFileFacts.Read(Path.Combine(root, name), Path.Combine(root, name, name + ".mkv")).NfoCreatedAtUtc;
             string[] ExpectedOrder() => new[] { "Alpha", "Middle", "Zulu" }.OrderByDescending(Captured).ThenBy(name => name).ToArray();
             using var model = new MainViewModel(database, new AppSettings());
             await model.InitializeAsync();
+            await model.RefreshFileFactsAsync();
             Assert.Equal(ExpectedOrder(), model.Movies.Select(m => m.Title));
             var selected = model.SelectedMovie!.Id;
             var publishedDates = new List<bool>();

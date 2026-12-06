@@ -124,7 +124,7 @@ public class MetadataEditorTests
                 await Task.Delay(10, TestContext.Current.CancellationToken);
             Assert.True(model.IsDetailReady);
             Assert.False(model.IsImagesLoading);
-            var xml = XDocument.Load(Path.Combine(root, "movie.nfo"));
+            var xml = XDocument.Load(Path.Combine(root, "Film.nfo"));
             Assert.Equal("Film, Der", xml.Root!.Element("sorttitle")!.Value);
             Assert.Equal("2020-02-03", xml.Root.Element("premiered")!.Value);
             Assert.Equal("New set", xml.Root.Element("set")!.Element("name")!.Value);

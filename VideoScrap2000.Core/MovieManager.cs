@@ -58,6 +58,8 @@ namespace MovieScrap2000
     // public IReadOnlyList<MovieFolderInfo> Movies...
 
     public string? RootPath { get; private set; }
+    public bool IncludeFoldersWithoutVideo { get; set; }
+    public Func<string, MovieSourceMode>? SourceMode { get; set; }
     private int scanErrors;
     public int ScanErrors => scanErrors;
 
@@ -120,9 +122,10 @@ namespace MovieScrap2000
 
         private async Task AnalyzeAndSaveMovieFolderAsync(string folderPath, CancellationToken cancellationToken)
 		{
+			var sourceMode = SourceMode?.Invoke(folderPath);
 			// Lokale Variablen
 			string? movieTitleFromFolder = Path.GetFileName(folderPath);
-			string? videoFilePath = null;
+			string videoFilePath = "";
 			string status;
 			bool isNfoFound = false;
 			Movie? movieNfo = null;
@@ -145,7 +148,7 @@ namespace MovieScrap2000
 					OnLogMessage($"Videodatei '{mainVideoFile.Name}' im Ordner '{movieTitleFromFolder}' gefunden.", LogLevel.Info, "Scanner");
 
 				}
-				else
+				else if (!(sourceMode == MovieSourceMode.Folder || sourceMode is null && IncludeFoldersWithoutVideo))
 				{
 					status = "Keine Videodatei gefunden";
 					OnLogMessage($"WARNUNG: Keine Videodatei im Ordner '{movieTitleFromFolder}' gefunden.", LogLevel.Warning, "Scanner");
@@ -153,7 +156,7 @@ namespace MovieScrap2000
 				}
 
 				// 2. NFO-Datei identifizieren UND LESEN
-				string? nfoFile = FindNfoFile(filesInFolder, videoFilePath)?.FullName;
+				string? nfoFile = FindNfoFile(filesInFolder, sourceMode == MovieSourceMode.Folder ? "" : videoFilePath)?.FullName;
 				if (!string.IsNullOrEmpty(nfoFile))
 				{
 					OnLogMessage($"Lese Nfo-Datei '{Path.GetFileName(nfoFile)}' im Ordner '{movieTitleFromFolder}'.", LogLevel.Info, "Scanner");
@@ -188,7 +191,9 @@ namespace MovieScrap2000
 						OnLogMessage($"Erzeuge neue Nfo-Datei im Ordner '{movieTitleFromFolder}'.", LogLevel.Info, "Scanner");
 
 						// Minimales NFO-Objekt für den Platzhalter erstellen
-                        var inferred = MovieNameParser.InferFromPath(videoFilePath);
+                        var inferred = sourceMode == MovieSourceMode.File ? MovieNameParser.Parse(videoFilePath)
+                            : sourceMode == MovieSourceMode.Folder || videoFilePath.Length == 0 ? MovieNameParser.Parse(movieTitleFromFolder!)
+                            : MovieNameParser.InferFromPath(videoFilePath);
 						movieNfo = new Movie
 						{
 							Title = inferred.Title,
@@ -199,7 +204,7 @@ namespace MovieScrap2000
 				}
 
 				// Wenn der Film bereits existiert und keine NFO gefunden wurde, behalten wir die alten DB-Daten.
-				if (movieNfo != null && videoFilePath != null)
+				if (movieNfo != null)
 				{
 					if (movieAlreadyExists)
 					{
@@ -444,15 +449,17 @@ namespace MovieScrap2000
         Movie nfo,
         string folderPath,
 				string videoFilePath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, MovieSourceMode? namingMode = null)
     {
       cancellationToken.ThrowIfCancellationRequested();
 
-      var nfoFilePath = ResolveNfoPath(folderPath, videoFilePath);
-      var previous = File.Exists(nfoFilePath) ? LoadExistingNfoDocument(nfoFilePath) : null;
+      var existingPath = ResolveNfoPath(folderPath, videoFilePath);
+      var nfoFilePath = ResolveNfoPath(folderPath, videoFilePath, namingMode);
+      var previousPath = File.Exists(nfoFilePath) ? nfoFilePath : existingPath;
+      var previous = File.Exists(previousPath) ? LoadExistingNfoDocument(previousPath) : null;
       var originalCreation = previous is null ? DateTime.UtcNow
           : MovieFileFacts.StoredCreationTime((string?)previous.Root?.Attribute(MovieFileFacts.CreationAttribute))
-              ?? File.GetCreationTimeUtc(nfoFilePath);
+              ?? File.GetCreationTimeUtc(previousPath);
       var storedDate = (string?)previous?.Root?.Element("dateadded") ?? nfo.DateAdded;
       if (!DateTime.TryParseExact(storedDate, "yyyy-MM-dd HH:mm:ss",
           System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dateAdded))
@@ -479,6 +486,38 @@ namespace MovieScrap2000
             originalCreation.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
         xmlContent = next.ToString();
       }
+      if (namingMode.HasValue)
+      {
+        var document = System.Xml.Linq.XDocument.Parse(xmlContent);
+        string[]? legacyArtwork = null;
+        foreach (var thumb in document.Root!.Elements("thumb").Concat(document.Root.Elements("fanart").SelectMany(fanart => fanart.Elements("thumb"))))
+        {
+          var aspect = thumb.Parent!.Name.LocalName == "fanart" ? ImageTypes.Fanart : (string?)thumb.Attribute("aspect");
+          var type = ImageTypes.AllTypes.FirstOrDefault(type => type.Equals(aspect, StringComparison.OrdinalIgnoreCase) ||
+              type == ImageTypes.DiskArt && aspect == "discart");
+          if (type is null) continue;
+          string RenameReference(string reference)
+          {
+            if (Path.GetFileName(reference) != reference) return reference;
+            var matches = ArtworkFiles.MovieStems(videoFilePath, type).Contains(Path.GetFileNameWithoutExtension(reference), StringComparer.OrdinalIgnoreCase);
+            if (!matches && string.IsNullOrEmpty(videoFilePath))
+            {
+              var legacy = (legacyArtwork ??= Directory.GetFiles(folderPath)).Where(path =>
+                  ArtworkFiles.MovieStems("", type).Any(stem => Path.GetFileNameWithoutExtension(path).EndsWith("-" + stem, StringComparison.OrdinalIgnoreCase)) &&
+                  Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").Take(2).ToArray();
+              matches = legacy.Length == 1 && Path.GetFileName(legacy[0]).Equals(reference, StringComparison.OrdinalIgnoreCase);
+            }
+            if (!matches) return reference;
+            var suffix = type == ImageTypes.DiskArt ? "discart" : type.ToLowerInvariant();
+            var stem = namingMode == MovieSourceMode.Folder || string.IsNullOrEmpty(videoFilePath)
+                ? suffix : Path.GetFileNameWithoutExtension(videoFilePath) + "-" + suffix;
+            return stem + Path.GetExtension(reference);
+          }
+          thumb.Value = RenameReference(thumb.Value);
+          if (thumb.Attribute("preview") is { } preview) preview.Value = RenameReference(preview.Value);
+        }
+        xmlContent = document.ToString();
+      }
       var temporary = nfoFilePath + ".tmp";
       try
       {
@@ -496,6 +535,12 @@ namespace MovieScrap2000
         cancellationToken.ThrowIfCancellationRequested();
         if (File.Exists(nfoFilePath)) File.Copy(nfoFilePath, nfoFilePath + ".bak", true);
         File.Move(temporary, nfoFilePath, true);
+        if (namingMode.HasValue)
+            foreach (var oldPath in new[] { existingPath, Path.Combine(folderPath, "movie.nfo"),
+                string.IsNullOrEmpty(videoFilePath) ? "" : Path.Combine(folderPath, Path.GetFileNameWithoutExtension(videoFilePath) + ".nfo") }
+                .Where(path => !string.IsNullOrEmpty(path)).Distinct(LibrarySources.PathComparer))
+                if (!LibrarySources.PathComparer.Equals(oldPath, nfoFilePath) && File.Exists(oldPath))
+                    File.Move(oldPath, oldPath + ".bak", true);
       }
       finally { if (File.Exists(temporary)) File.Delete(temporary); }
 
@@ -513,8 +558,9 @@ namespace MovieScrap2000
     private static string? GetNfoFile(string folder, string video) =>
         FindNfoFile(new DirectoryInfo(folder).EnumerateFiles(), video)?.FullName;
 
-    internal static string ResolveNfoPath(string folder, string video) =>
-        (Directory.Exists(folder) ? GetNfoFile(folder, video) : null) ?? Path.Combine(folder, "movie.nfo");
+    internal static string ResolveNfoPath(string folder, string video, MovieSourceMode? namingMode = null) =>
+        (!namingMode.HasValue && Directory.Exists(folder) ? GetNfoFile(folder, video) : null)
+        ?? Path.Combine(folder, namingMode == MovieSourceMode.Folder || string.IsNullOrEmpty(video) ? "movie.nfo" : Path.GetFileNameWithoutExtension(video) + ".nfo");
 
     internal static FileInfo? FindNfoFile(IEnumerable<FileInfo> files, string video)
     {

@@ -68,6 +68,9 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.5.6" type="stable" date="2026-12-06">
+      <description><p>Add per-source Kodi naming modes, background file checks with progress, faster cast portrait saves and exportable diagnostic logs.</p></description>
+    </release>
     <release version="1.5.5" type="stable" date="2026-12-05">
       <description><p>Add Hungarian, per-movie metadata languages, targeted rescans and Kodi-compatible NFO and cast artwork improvements.</p></description>
     </release>

@@ -30,7 +30,7 @@ internal sealed class ScrapeLanguageChoices
         SelectedCode = languageOverride is null ? null : LanguagePreferences.ContentFromIndex(LanguagePreferences.ContentToIndex(languageOverride));
         if (SelectedCode == "System") SelectedCode = null;
         choices = new[] { new ScrapeLanguageChoice(null,
-            Locale.T("Einstellung verwenden ({0})").Replace("{0}", defaultLanguage), "") }
+            Locale.T("Standard ({0})").Replace("{0}", defaultLanguage), "") }
             .Concat(LanguagePreferences.ContentLanguages.Where(code => code != "System").Select(code =>
             {
                 var culture = CultureInfo.GetCultureInfo(code);

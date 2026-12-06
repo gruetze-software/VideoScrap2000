@@ -37,13 +37,30 @@ public sealed class MediaBadgesView : UserControl
 {
     public static readonly StyledProperty<MovieFileInfo?> InfoProperty = AvaloniaProperty.Register<MediaBadgesView, MovieFileInfo?>(nameof(Info));
     public static readonly StyledProperty<string?> FilePathProperty = AvaloniaProperty.Register<MediaBadgesView, string?>(nameof(FilePath));
+    public static readonly StyledProperty<string?> FolderPathProperty = AvaloniaProperty.Register<MediaBadgesView, string?>(nameof(FolderPath));
     public MovieFileInfo? Info { get => GetValue(InfoProperty); set => SetValue(InfoProperty, value); }
     public string? FilePath { get => GetValue(FilePathProperty); set => SetValue(FilePathProperty, value); }
+    public string? FolderPath { get => GetValue(FolderPathProperty); set => SetValue(FolderPathProperty, value); }
+    private bool hasVideo;
+    private int availabilityVersion;
+    internal Task AvailabilityTask { get; private set; } = Task.CompletedTask;
     public MediaBadgesView() => Refresh();
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == InfoProperty || change.Property == FilePathProperty) Refresh();
+        if (change.Property == FilePathProperty || change.Property == InfoProperty)
+        {
+            hasVideo = false;
+            AvailabilityTask = CheckVideoAsync(FilePath, ++availabilityVersion);
+        }
+        if (change.Property == InfoProperty || change.Property == FilePathProperty || change.Property == FolderPathProperty) Refresh();
+    }
+    private async Task CheckVideoAsync(string? path, int version)
+    {
+        var available = await Task.Run(() => TechnicalMediaReader.HasMediaFile(path));
+        if (version != availabilityVersion) return;
+        hasVideo = available;
+        Refresh();
     }
     private void Refresh()
     {
@@ -64,24 +81,35 @@ public sealed class MediaBadgesView : UserControl
                 var description = $"{T("Spur")} {index + 1}: {audio.LongLanguage ?? audio.Language ?? T("Unbekannt")} · {MediaPresentation.Codec(audio.Codec ?? "")} · {audio.Channels} {T("Kanäle")}";
                 ToolTip.SetTip(flag, description); Avalonia.Automation.AutomationProperties.SetName(flag, description); panel.Children.Add(flag);
             }
-        AddAction(panel, "M3,1 L13,7 L3,13 Z", "Abspielen", false);
+        if (hasVideo) AddAction(panel, "M3,1 L13,7 L3,13 Z", "Abspielen", false);
         AddAction(panel, "M1,3 L6,3 L8,5 L15,5 L15,13 L1,13 Z", "Ordner öffnen", true);
         Content = new Viewbox { Child = panel, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxHeight = 22, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
     }
     private void AddAction(Panel panel, string geometry, string label, bool folder)
     {
-        var button = new Button { Content = new MediaActionGlyph(geometry) { Width = 20, Height = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Width = 22, Height = 22, MinWidth = 22, MinHeight = 22, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Opacity = .8, IsEnabled = !string.IsNullOrWhiteSpace(FilePath) };
+        var folderPath = FolderPath ?? System.IO.Path.GetDirectoryName(FilePath);
+        var button = new Button { Content = new MediaActionGlyph(geometry) { Width = 20, Height = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Width = 22, Height = 22, MinWidth = 22, MinHeight = 22, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, Opacity = .8, IsEnabled = !string.IsNullOrWhiteSpace(folder ? folderPath : FilePath) };
         Avalonia.Automation.AutomationProperties.SetName(button, T(label)); ToolTip.SetTip(button, T(label));
         button.Click += async (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(FilePath) || TopLevel.GetTopLevel(this) is not { } owner) return;
+            if (string.IsNullOrWhiteSpace(folder ? folderPath : FilePath) || TopLevel.GetTopLevel(this) is not { } owner) return;
             try
             {
                 if (folder)
                 {
-                    if (await owner.StorageProvider.TryGetFolderFromPathAsync(System.IO.Path.GetDirectoryName(FilePath)!) is { } directory) await DefaultFileLauncher.LaunchAsync(owner, directory);
+                    if (await owner.StorageProvider.TryGetFolderFromPathAsync(folderPath!) is { } directory) await DefaultFileLauncher.LaunchAsync(owner, directory);
                 }
-                else if (await owner.StorageProvider.TryGetFileFromPathAsync(FilePath) is { } file) await DefaultFileLauncher.LaunchAsync(owner, file);
+                else
+                {
+                    var path = FilePath;
+                    if (!await Task.Run(() => TechnicalMediaReader.HasMediaFile(path)))
+                    {
+                        if (FilePath == path) { hasVideo = false; Refresh(); }
+                        return;
+                    }
+                    if (FilePath != path) return;
+                    if (await owner.StorageProvider.TryGetFileFromPathAsync(path!) is { } file) await DefaultFileLauncher.LaunchAsync(owner, file);
+                }
             }
             catch (Exception ex) { ToolTip.SetTip(button, T("Die Datei oder der Ordner konnte nicht geöffnet werden.")); System.Diagnostics.Trace.WriteLine(ex); }
         };

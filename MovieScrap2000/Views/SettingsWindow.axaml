@@ -61,10 +61,24 @@
         <Border Classes="card" Padding="18" IsEnabled="{Binding !IsDemo}"><StackPanel>
           <TextBlock Text="{DynamicResource LDD0E6BDF21FC}" FontSize="17" FontWeight="SemiBold"/>
           <TextBlock Text="{Binding MovieSourcesTitle}" Classes="label"/>
-          <ListBox x:Name="MovieSources" ItemsSource="{Binding MovieFolders}" SelectionMode="Multiple" MinHeight="68" MaxHeight="140" KeyDown="SourcesKeyDown" AutomationProperties.Name="{Binding MovieSourcesTitle}">
+          <ListBox x:Name="MovieSources" ItemsSource="{Binding MovieFolders}" SelectedItem="{Binding SelectedMovieFolder}" SelectionMode="Multiple" MinHeight="68" MaxHeight="140" KeyDown="SourcesKeyDown" AutomationProperties.Name="{Binding MovieSourcesTitle}">
             <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" ToolTip.Tip="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></ListBox.ItemTemplate>
           </ListBox>
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,8"><Button Content="{Binding AddFolderText}" Click="ChooseMovies" IsEnabled="{Binding !IsSelectingFolder}"/><Button Content="{Binding RemoveFolderText}" Click="RemoveMovies"/></StackPanel>
+          <StackPanel IsVisible="{Binding HasSelectedMovieFolder}" Spacing="6" Margin="0,0,0,12">
+            <TextBlock Text="{Binding MovieSourceModeTitle}" Classes="label"/>
+            <TextBlock Text="{Binding SelectedMovieFolder}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedMovieFolder}"/>
+            <Expander x:Name="MovieSourceExpertSettings" Header="{Binding MovieSourceExpertTitle}" IsExpanded="False">
+              <StackPanel Spacing="6">
+                <RadioButton GroupName="MovieSourceMode" Content="{Binding FileBasedMovieSourceText}" IsChecked="{Binding IsFileBasedMovieSource}"/>
+                <RadioButton GroupName="MovieSourceMode" Content="{Binding FolderBasedMovieSourceText}" IsChecked="{Binding IsFolderBasedMovieSource}"/>
+                <TextBlock Text="{Binding MovieSourceModeInfo}" Classes="secondary" FontSize="12" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding MovieSourceModeLimits}" Classes="secondary" FontSize="12" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding MovieSourceModeMigration}" Classes="secondary" FontSize="12" TextWrapping="Wrap"/>
+                <Button Content="{Binding KodiSourceHelpText}" Click="OpenKodiSourceHelp" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
           <TextBlock Text="{Binding SeriesSourcesTitle}" Classes="label"/>
           <ListBox x:Name="SeriesSources" ItemsSource="{Binding SeriesFolders}" SelectionMode="Multiple" MinHeight="68" MaxHeight="140" KeyDown="SourcesKeyDown" AutomationProperties.Name="{Binding SeriesSourcesTitle}">
             <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" ToolTip.Tip="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></ListBox.ItemTemplate>
@@ -80,6 +94,8 @@
         </StackPanel></Border>
         <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Classes="secondary"/>
         <Button Content="{Binding ScrapersTitle}" Click="ConfigureScrapers" HorizontalAlignment="Stretch"/>
+        <TextBlock Text="{Binding DebugProtocolInfo}" Classes="secondary" FontSize="12" TextWrapping="Wrap"/>
+        <Button Content="{Binding DebugProtocolAction}" Click="ExportDebugProtocol" HorizontalAlignment="Stretch"/>
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,20,0,0"><Button Content="{DynamicResource LF7FF1178AF20}" IsCancel="True" Click="Cancel" MinWidth="110" Padding="18,9"/><Button Content="{DynamicResource LF6B2FF39F540}" Classes="primary" IsDefault="True" Click="Save" MinWidth="110" Padding="18,9"/></StackPanel>

@@ -18,6 +18,7 @@ public partial class MainViewModel
         {
             MediaInfo = null;
             OnPropertyChanged(nameof(SelectionPath));
+            OnPropertyChanged(nameof(SelectedVideoPath));
         }
     }
 

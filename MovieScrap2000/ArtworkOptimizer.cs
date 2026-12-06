@@ -84,6 +84,9 @@ internal static class ArtworkOptimizer
     }
 
     internal static async Task<string> SaveAsync(string folder, string stem, byte[] bytes, string kind, ArtworkProfile profile, CancellationToken token)
+        => (await SaveWithDataAsync(folder, stem, bytes, kind, profile, token)).Path;
+
+    private static async Task<(string Path, byte[] Bytes)> SaveWithDataAsync(string folder, string stem, byte[] bytes, string kind, ArtworkProfile profile, CancellationToken token)
     {
         var optimized = Optimize(bytes, kind, profile);
         token.ThrowIfCancellationRequested();
@@ -114,7 +117,7 @@ internal static class ArtworkOptimizer
                     await PreserveAsync(await File.ReadAllBytesAsync(Path.Combine(folder, stem + extension), token));
             await PreserveAsync(bytes);
         }
-        return await ArtworkFiles.SaveNamedAsync(folder, stem, optimized.Bytes, token);
+        return (await ArtworkFiles.SaveNamedAsync(folder, stem, optimized.Bytes, token), optimized.Bytes);
     }
 
     internal static async Task SaveMovieImageAsync(string folder, string videoName, ImageCacheItem image, ArtworkProfile profile, CancellationToken token)
@@ -125,7 +128,7 @@ internal static class ArtworkOptimizer
             await ArtworkFiles.SaveAsync(folder, videoName, image, token);
             return;
         }
-        await SaveAsync(folder, videoName + "-" + kind, image.Data, kind, profile, token);
+        await SaveAsync(folder, string.IsNullOrEmpty(videoName) ? kind : videoName + "-" + kind, image.Data, kind, profile, token);
     }
 
     internal static async Task<List<ArtworkOptimizationPlan>> AnalyzeAsync(string folder, ArtworkProfile profile, Action<string> progress, CancellationToken token)
@@ -159,23 +162,41 @@ internal static class ArtworkOptimizer
         Func<string, CancellationToken, Task<byte[]?>>? download = null)
     {
         var actorFolder = Path.Combine(folder, Actor.PortraitFolder);
+        // A portrait edit must not reread every managed source and Kodi copy on a NAS.
+        // Keep the full pass for imports, legacy portraits and profile changes.
+        var pendingOnly = actors.Any(actor => actor.HasPendingPortrait) && actors.All(actor => actor.HasPendingPortrait ||
+            Actor.IsReplacementPortrait(actor.Thumb) && Path.GetFileNameWithoutExtension(actor.Thumb)!.EndsWith("-" + (int)profile, StringComparison.Ordinal));
+        var existingPaths = Directory.Exists(actorFolder) ? Directory.GetFiles(actorFolder) : [];
+        if (pendingOnly)
+        {
+            var existing = existingPaths.ToHashSet(LibrarySources.PathComparer);
+            pendingOnly = actors.All(actor => actor.HasPendingPortrait ||
+                existing.Contains(Path.GetFullPath(Path.Combine(folder, actor.Thumb!))) &&
+                new[] { ".jpg", ".png" }.Any(extension => existing.Contains(Path.Combine(actorFolder, actor.Name.Replace(' ', '_') + extension))));
+        }
+        IReadOnlyList<Actor> updates = pendingOnly ? actors.Where(actor => actor.HasPendingPortrait).ToArray() : actors;
+        System.Diagnostics.Trace.WriteLine($"[Cast] Mode={(pendingOnly ? "changed portraits only" : "full compatibility pass")}; processing={updates.Count}/{actors.Count}.");
         bool NeedsOptimization(byte[] bytes)
         {
             try { return Optimize(bytes, "actor", profile).Changed; }
             catch (InvalidDataException ex) { System.Diagnostics.Trace.WriteLine(ex); return false; }
         }
-        var local = profile != ArtworkProfile.Original && Directory.Exists(actorFolder) ? Directory.GetFiles(actorFolder)
+        var local = !pendingOnly && profile != ArtworkProfile.Original ? existingPaths
             .Where(path => Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").ToArray() : [];
         var renamed = new Dictionary<string, string>(LibrarySources.PathComparer);
+        System.Diagnostics.Trace.WriteLine($"[Cast] Checking {local.Length} local portrait files; actors={actors.Count}, pending={actors.Count(actor => actor.HasPendingPortrait)}.");
         foreach (var path in local)
         {
+            using var timing = new TraceTiming($"[Cast] Check local {Path.GetFileName(path)}");
             token.ThrowIfCancellationRequested();
             var bytes = await File.ReadAllBytesAsync(path, token);
             if (!NeedsOptimization(bytes)) continue;
             renamed[path] = await SaveAsync(actorFolder, Path.GetFileNameWithoutExtension(path), bytes, "actor", profile, token);
         }
-        foreach (var actor in actors)
+        var savedPortraits = new Dictionary<Actor, byte[]>();
+        foreach (var actor in updates)
         {
+            using var timing = new TraceTiming($"[Cast] Portrait {actor.Name}; pending={actor.HasPendingPortrait}");
             token.ThrowIfCancellationRequested();
             if (!string.IsNullOrWhiteSpace(actor.Thumb) && !Uri.IsWellFormedUriString(actor.Thumb, UriKind.Absolute)
                 && renamed.TryGetValue(Path.GetFullPath(Path.Combine(folder, actor.Thumb)), out var replacement))
@@ -188,6 +209,7 @@ internal static class ArtworkOptimizer
             {
                 try
                 {
+                    System.Diagnostics.Trace.WriteLine($"[Cast] Downloading missing portrait: {actor.Name}.");
                     var portrait = await ActorPortraitImages.ReadAsync(actor.Thumb!, null, profile, false, token, download);
                     data = portrait?.Source;
                 }
@@ -204,14 +226,16 @@ internal static class ArtworkOptimizer
                 : string.Concat(actor.Name.Select(character => char.IsControl(character) || "<>:\"/\\|?*".Contains(character) ? '_' : character)).Trim().TrimEnd('.').Replace(' ', '_');
             if (stem.Length == 0) continue;
             Directory.CreateDirectory(actorFolder);
-            var path = await SaveAsync(actorFolder, stem, data, "actor", profile, token);
-            actor.Thumb = Path.GetRelativePath(folder, path).Replace('\\', '/');
-            actor.ThumbData = await File.ReadAllBytesAsync(path, token);
+            var saved = await SaveWithDataAsync(actorFolder, stem, data, "actor", profile, token);
+            actor.Thumb = Path.GetRelativePath(folder, saved.Path).Replace('\\', '/');
+            actor.ThumbData = saved.Bytes;
+            savedPortraits[actor] = saved.Bytes;
         }
         // Kodi resolves local cast artwork by the person's name, independently
         // of the relative thumb path stored in the NFO.
-        foreach (var actor in actors.Where(actor => Actor.IsReplacementPortrait(actor.Thumb)))
+        foreach (var actor in updates.Where(actor => Actor.IsReplacementPortrait(actor.Thumb)))
         {
+            using var timing = new TraceTiming($"[Cast] Kodi copy {actor.Name}");
             token.ThrowIfCancellationRequested();
             var name = actor.Name.Replace(' ', '_');
             if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
@@ -220,7 +244,8 @@ internal static class ArtworkOptimizer
             var source = Path.GetFullPath(Path.Combine(folder, actor.Thumb!));
             if (!LibrarySources.PathComparer.Equals(Path.GetDirectoryName(source), Path.GetFullPath(actorFolder)) ||
                 !File.Exists(source)) continue;
-            var bytes = await File.ReadAllBytesAsync(source, token);
+            var bytes = savedPortraits.TryGetValue(actor, out var savedBytes) ? savedBytes : await File.ReadAllBytesAsync(source, token);
+            if (savedBytes is not null) System.Diagnostics.Trace.WriteLine($"[Cast] Reusing saved portrait bytes for Kodi copy: {actor.Name}.");
             using var stream = new MemoryStream(bytes, writable: false);
             using var codec = SKCodec.Create(stream);
             if (codec is null) throw new InvalidDataException("Das Bild konnte nicht gelesen werden.");

@@ -26,6 +26,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Task.FromResult<IReadOnlyList<(string Type, string Path)>>([]);
     internal Task TechnicalDetailsLoadingTask { get; private set; } = Task.CompletedTask;
     private CancellationTokenSource? factsLoading;
+    internal Task FileFactsLoadingTask { get; private set; } = Task.CompletedTask;
+    internal void StartBackgroundFileChecks() => FileFactsLoadingTask = RefreshFileFactsAsync(reorder: false);
+    [ObservableProperty] private bool isCheckingFiles;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FileCheckInfo))] private int fileCheckCompleted;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FileCheckInfo))] private int fileCheckTotal;
+    public string FileCheckInfo => string.Format(Locale.T("Dateistatus wird im Hintergrund geprüft: {0} von {1} Einträgen"), FileCheckCompleted, FileCheckTotal);
     public LibraryCollection<MovieViewModel> Movies { get; } = [];
     public SeriesViewModel Series { get; }
     public ObservableCollection<ArtworkViewModel> Artwork { get; } = [];
@@ -136,6 +142,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         : "Ändere deinen Suchbegriff, um weitere Filme aus deiner Sammlung zu sehen.");
     public bool CanEdit => IsDetailReady && !IsBusy;
     public bool CanGenerateOutline => CanEdit && !string.IsNullOrWhiteSpace(Plot);
+    public string SelectedVideoPath => SelectedMovie?.VideoFilePath ?? "";
+    public string SelectedFolderPath => SelectedMovie?.FolderPath ?? "";
     public string SelectionPath => IsDemo && SelectedMovie is { } demoMovie
         ? "Demo / Movies / " + Path.GetFileName(demoMovie.FolderPath) + " / " + Path.GetFileName(demoMovie.VideoFilePath)
         : SelectedMovie?.VideoFilePath ?? "";
@@ -162,7 +170,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         seriesPath = this.settings.SeriesPath;
         themeIndex = this.settings.Theme switch { "Light" => 1, "Dark" => 2, _ => 0 };
         metadata = new MetadataService(this.database);
-        scanner = new MovieManager(metadata);
+        scanner = new MovieManager(metadata) { IncludeFoldersWithoutVideo = this.settings.IncludeMovieFoldersWithoutVideo, SourceMode = this.settings.GetMovieSourceMode };
         scanner.DetailedProgress += (_, value) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (!IsBusy) return;
@@ -186,7 +194,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             await Task.Run(database.InitializeDatabaseAsync, token);
             if (IsDemo) await Task.Run(() => scanner.ScanDirectoryAsync(LibraryPath, token), token);
-            await ReloadAsync(token, reportProgress: true);
+            await ReloadAsync(token, reportProgress: true, checkFiles: false);
             SelectedMovie = Movies.FirstOrDefault();
         }
         finally { IsInitializing = false; }
@@ -196,6 +204,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnQueryChanged(string value) => Filter();
     partial void OnSeriesPathChanged(string value) => Series.ResetLibrary();
     public IReadOnlyList<string> MovieFolders => LibrarySources.Normalize(settings.MovieFolders ?? [LibraryPath]);
+    public bool IncludeMovieFoldersWithoutVideo => settings.IncludeMovieFoldersWithoutVideo;
+    public IReadOnlyDictionary<string, MovieSourceMode> MovieSourceModes => settings.MovieSourceModes ?? [];
+    public string MovieSearchTitle(MovieViewModel movie) => settings.GetMovieSourceMode(movie.FolderPath) == MovieSourceMode.Folder || string.IsNullOrEmpty(movie.VideoFilePath)
+        ? MovieNameParser.SearchTitleFromFolder(movie.FolderPath) : MovieNameParser.Parse(movie.VideoFilePath).Title;
     public IReadOnlyList<string> SeriesFolders => LibrarySources.Normalize(settings.SeriesFolders ?? [SeriesPath]);
     partial void OnUseFanartBackgroundChanged(bool value) => Series.RefreshAppearance();
     internal static string ThemeFromIndex(int value) => value switch { 1 => "Light", 2 => "Dark", _ => "System" };
@@ -215,8 +227,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (appliedInterfaceLanguage == preference && previousLanguage == Locale.Language) return;
 
         appliedInterfaceLanguage = preference;
-        foreach (var movie in allMovies) if (movie.FileFacts is { } facts) movie.UpdateFileFacts(facts);
+        foreach (var movie in allMovies) movie.UpdateFileFacts(movie.FileFacts);
         OnPropertyChanged(nameof(CountLabel));
+        OnPropertyChanged(nameof(FileCheckInfo));
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyDescription));
         TechnicalDetails = Locale.T(TechnicalDetails);
@@ -227,11 +240,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public void ApplySettings(string movies, string series, int theme, int language = 0, int metadataLanguage = 0, int artworkLanguage = 0, bool useFanartBackground = false, int artworkOptimizationProfile = 0)
         => ApplySettings(new[] { movies }, new[] { series }, theme, language, metadataLanguage, artworkLanguage, useFanartBackground, artworkOptimizationProfile);
 
-    public void ApplySettings(IEnumerable<string> movies, IEnumerable<string> series, int theme, int language = 0, int metadataLanguage = 0, int artworkLanguage = 0, bool useFanartBackground = false, int artworkOptimizationProfile = 0, ScraperSettings? scrapers = null, int? tabPosition = null)
+    public void ApplySettings(IEnumerable<string> movies, IEnumerable<string> series, int theme, int language = 0, int metadataLanguage = 0, int artworkLanguage = 0, bool useFanartBackground = false, int artworkOptimizationProfile = 0, ScraperSettings? scrapers = null, int? tabPosition = null, bool? includeMovieFoldersWithoutVideo = null, IReadOnlyDictionary<string, MovieSourceMode>? movieSourceModes = null)
     {
         var scraperDraft = (scrapers ?? settings.Scrapers).Copy();
         scraperDraft.Normalize();
         settings.Scrapers = scraperDraft;
+        if (includeMovieFoldersWithoutVideo.HasValue) settings.IncludeMovieFoldersWithoutVideo = includeMovieFoldersWithoutVideo.Value;
+        scanner.IncludeFoldersWithoutVideo = settings.IncludeMovieFoldersWithoutVideo;
+        OnPropertyChanged(nameof(IncludeMovieFoldersWithoutVideo));
         var previousSeries = SeriesFolders;
         if (!IsDemo)
         {
@@ -239,6 +255,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             settings.SeriesFolders = LibrarySources.Normalize(series);
             settings.LibraryPath = settings.MovieFolders.FirstOrDefault() ?? "";
             settings.SeriesPath = settings.SeriesFolders.FirstOrDefault() ?? "";
+            if (movieSourceModes is not null)
+                settings.MovieSourceModes = movieSourceModes.Where(pair => settings.MovieFolders.Contains(pair.Key, LibrarySources.PathComparer))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value, LibrarySources.PathComparer);
         }
         settings.MetadataLanguage = LanguagePreferences.ContentFromIndex(metadataLanguage);
         settings.ArtworkLanguage = LanguagePreferences.ContentFromIndex(artworkLanguage);
@@ -289,28 +308,52 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Status = "Einstellungen gespeichert.";
     }
 
-    public async Task RefreshFileFactsAsync()
+    public async Task RefreshFileFactsAsync(bool reorder = true)
     {
         factsLoading?.Cancel();
         using var cts = new CancellationTokenSource();
         factsLoading = cts;
         var snapshot = allMovies;
+        var moviesToCheck = snapshot.ToArray();
+        FileCheckCompleted = 0;
+        FileCheckTotal = moviesToCheck.Length;
+        IsCheckingFiles = moviesToCheck.Length > 0;
+        using var timing = new TraceTiming($"[Library] {(reorder ? "Refresh" : "Background")} file checks; entries={snapshot.Count}");
         try
         {
-            await Parallel.ForEachAsync(snapshot, new ParallelOptions { CancellationToken = cts.Token, MaxDegreeOfParallelism = 4 }, async (movie, token) =>
+            await Parallel.ForEachAsync(moviesToCheck, new ParallelOptions { CancellationToken = cts.Token, MaxDegreeOfParallelism = reorder ? 4 : 2 }, async (movie, token) =>
             {
+                using var itemTiming = new TraceTiming($"[File check] Movie {movie.Id}: {movie.FolderPath}");
                 var facts = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
                 token.ThrowIfCancellationRequested();
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (!cts.IsCancellationRequested && ReferenceEquals(snapshot, allMovies)) movie.UpdateFileFacts(facts);
+                    if (!cts.IsCancellationRequested && ReferenceEquals(factsLoading, cts) && ReferenceEquals(snapshot, allMovies))
+                    {
+                        movie.UpdateFileFacts(facts);
+                        FileCheckCompleted++;
+                    }
                 });
             });
-            if (!cts.IsCancellationRequested && ReferenceEquals(snapshot, allMovies)) Filter();
+            if (reorder && !cts.IsCancellationRequested && ReferenceEquals(snapshot, allMovies)) Filter();
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { Status = $"Dateistatus konnte nicht geladen werden: {ex.Message}"; }
-        finally { if (ReferenceEquals(factsLoading, cts)) factsLoading = null; }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            System.Diagnostics.Trace.WriteLine("[Library] File checks cancelled.");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Library] File checks failed: {ex}");
+            Status = $"Dateistatus konnte nicht geladen werden: {ex.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(factsLoading, cts))
+            {
+                factsLoading = null;
+                IsCheckingFiles = false;
+            }
+        }
     }
     partial void OnIsBusyChanged(bool value)
     {
@@ -337,6 +380,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void UpdateSelectedMovie(MovieViewModel? value)
     {
         OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectedVideoPath));
+        OnPropertyChanged(nameof(SelectedFolderPath));
         OnPropertyChanged(nameof(SelectionPath));
         ArtworkLoadingTask = LoadDetailsAsync(value);
     }
@@ -389,7 +434,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <see cref="Filter"/> updates the bound <see cref="Movies"/> collection; only the
     /// file-fact publication is marshalled to the dispatcher.
     /// </summary>
-    public async Task ReloadAsync(CancellationToken cancellationToken = default, bool reportProgress = false)
+    public async Task ReloadAsync(CancellationToken cancellationToken = default, bool reportProgress = false, bool checkFiles = true)
     {
         System.Diagnostics.Trace.WriteLine("[Library] Loading cached movies: started.");
         var id = SelectedMovie?.Id;
@@ -399,49 +444,52 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (settings.MovieFolders is not null || MovieFolders.Count > 0)
             loadedMovies = loadedMovies.Where(movie => LibrarySources.ContainsFolder(MovieFolders, movie.FolderPath)).ToList();
         cancellationToken.ThrowIfCancellationRequested();
-        // Keep the current list visible until all sort keys and the new/NFO status are known.
-        var prepared = 0;
-        var progressLock = new object();
-        var progressStart = Progress;
-        if (reportProgress)
+        if (checkFiles)
         {
-            HasScanProgress = true;
-            ScanProgressText = Locale.T($"{0} von {loadedMovies.Count} Einträgen vorbereitet");
-            ScanFolder = "";
-        }
-        // Read file facts in parallel, but publish them on the caller's (UI) thread:
-        // PropertyChanged from worker threads can break Avalonia bindings.
-        var factsByIndex = new MovieFileFacts[loadedMovies.Count];
-        await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, (index, _) =>
-        {
-            var movie = loadedMovies[index];
-            // Parallel.ForAsync already runs this body on worker threads; an extra Task.Run
-            // would only add a redundant thread hop for the blocking file read.
-            factsByIndex[index] = MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath);
+            // Keep the current list visible until all sort keys and the new/NFO status are known.
+            var prepared = 0;
+            var progressLock = new object();
+            var progressStart = Progress;
             if (reportProgress)
             {
-                lock (progressLock)
-                {
-                    var done = ++prepared;
-                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    {
-                        if (!IsBusy) return;
-                        Progress = progressStart + (100 - progressStart) * done / Math.Max(1, loadedMovies.Count);
-                        ScanProgressText = Locale.T($"{done} von {loadedMovies.Count} Einträgen vorbereitet");
-                    });
-                }
+                HasScanProgress = true;
+                ScanProgressText = Locale.T($"{0} von {loadedMovies.Count} Einträgen vorbereitet");
+                ScanFolder = "";
             }
-            return ValueTask.CompletedTask;
-        });
-        cancellationToken.ThrowIfCancellationRequested();
-        void PublishFileFacts()
-        {
-            for (var index = 0; index < loadedMovies.Count; index++) loadedMovies[index].UpdateFileFacts(factsByIndex[index]);
+            // Read file facts in parallel, but publish them on the caller's (UI) thread:
+            // PropertyChanged from worker threads can break Avalonia bindings.
+            var factsByIndex = new MovieFileFacts[loadedMovies.Count];
+            await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, (index, _) =>
+            {
+                var movie = loadedMovies[index];
+                // Parallel.ForAsync already runs this body on worker threads; an extra Task.Run
+                // would only add a redundant thread hop for the blocking file read.
+                factsByIndex[index] = MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath);
+                if (reportProgress)
+                {
+                    lock (progressLock)
+                    {
+                        var done = ++prepared;
+                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                        {
+                            if (!IsBusy) return;
+                            Progress = progressStart + (100 - progressStart) * done / Math.Max(1, loadedMovies.Count);
+                            ScanProgressText = Locale.T($"{done} von {loadedMovies.Count} Einträgen vorbereitet");
+                        });
+                    }
+                }
+                return ValueTask.CompletedTask;
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+            void PublishFileFacts()
+            {
+                for (var index = 0; index < loadedMovies.Count; index++) loadedMovies[index].UpdateFileFacts(factsByIndex[index]);
+            }
+            // Only the fact publication is marshalled. ReloadAsync itself must still run on the
+            // UI thread because Filter updates Movies; all current callers do.
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) PublishFileFacts();
+            else await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(PublishFileFacts);
         }
-        // Only the fact publication is marshalled. ReloadAsync itself must still run on the
-        // UI thread because Filter updates Movies; all current callers do.
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) PublishFileFacts();
-        else await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(PublishFileFacts);
         allMovies = loadedMovies;
         foreach (var group in loadedMovies.GroupBy(m => (m.Title.ToUpperInvariant(), m.Year)).Where(g => g.Count() > 1))
         {
@@ -475,10 +523,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
         foreach (var image in Artwork) image.Dispose();
         Artwork.Clear();
         if (movie is null) { imageLoading = null; cts.Dispose(); return; }
+        using var selectionTiming = new TraceTiming($"[Selection] Movie {movie.Id}");
         try
         {
-            await Task.Run(() => movie.LoadFullDetailsAsync(metadata), token);
-            await ReconcileVideoPathAsync(movie, token);
+            using (new TraceTiming("[Selection] Cached metadata"))
+                await Task.Run(() => movie.LoadFullDetailsAsync(metadata), token);
+            using (new TraceTiming("[Selection] Resolve video path"))
+                await ReconcileVideoPathAsync(movie, token);
+            using (new TraceTiming("[Selection] Check movie folder"))
+            {
+                var facts = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
+                if (version != selectionVersion) return;
+                movie.UpdateFileFacts(facts);
+            }
             if (version != selectionVersion) return;
             var nfo = movie.FullMovieNFO ?? new Movie { Title = movie.Title, Year = movie.Year, Plot = movie.Plot };
             movie.FullMovieNFO = nfo;
@@ -499,7 +556,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             IsDetailReady = true;
             var technicalDetailsTask = LoadTechnicalDetailsAsync(movie, nfo, version, token);
             TechnicalDetailsLoadingTask = technicalDetailsTask;
-            var paths = await artworkDiscovery;
+            IReadOnlyList<(string Type, string Path)> paths;
+            using (new TraceTiming("[Selection] Discover artwork")) paths = await artworkDiscovery;
             if (version != selectionVersion) return;
             foreach (var item in paths)
             {
@@ -507,6 +565,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 try
                 {
                     token.ThrowIfCancellationRequested();
+                    using var previewTiming = new TraceTiming($"[Selection] Preview {item.Type}");
                     var preview = await ArtworkPreviewCache.Shared.AcquireAsync(item.Path, ArtworkPreviewWidth(item.Type), token: token);
                     if (preview is null) continue;
                     if (token.IsCancellationRequested || version != selectionVersion) { preview.Dispose(); return; }
@@ -546,6 +605,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (requestedType is not null && type != requestedType) continue;
             var stems = ArtworkFiles.MovieStems(video, type);
             var path = stems.SelectMany(stem => new[] { ".jpg", ".png", ".jpeg", ".webp" }.Select(ext => stem + ext)).Select(name => files.GetValueOrDefault(name)).FirstOrDefault(path => path is not null);
+            if (path is null && string.IsNullOrEmpty(video))
+            {
+                var legacy = files.Values.Where(file => ArtworkFiles.MovieStems("", type).Any(stem => Path.GetFileNameWithoutExtension(file).EndsWith("-" + stem, StringComparison.OrdinalIgnoreCase)) &&
+                    Path.GetExtension(file).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").Take(2).ToArray();
+                if (legacy.Length == 1) path = legacy[0];
+            }
             if (path is not null) yield return (type, path);
         }
     }
@@ -624,11 +689,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : "Metadaten werden gespeichert …";
         var movie = SelectedMovie!;
         var nfo = movie.FullMovieNFO!;
-        try { await TechnicalDetailsLoadingTask.WaitAsync(token); }
+        var namingMode = settings.GetMovieSourceModeOverride(movie.FolderPath);
+        System.Diagnostics.Trace.WriteLine($"[Save] Movie {movie.Id}; actors={Actors.Count}, changed portraits={Actors.Count(actor => actor.HasPendingPortrait)}, profile={ArtworkOptimizationProfile}.");
+        using (new TraceTiming("[Save] Check movie folder"))
+        {
+            if (!await Task.Run(() => Directory.Exists(movie.FolderPath), token))
+            {
+                movie.UpdateFileFacts(new(null, false, false));
+                Status = "Der Filmordner ist nicht erreichbar. Es wurden keine Dateien gespeichert.";
+                return;
+            }
+        }
+        try
+        {
+            using var timing = new TraceTiming("[Save] Wait for media analysis");
+            await TechnicalDetailsLoadingTask.WaitAsync(token);
+        }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
-        await ReconcileVideoPathAsync(movie, token);
+        using (new TraceTiming("[Save] Resolve video path")) await ReconcileVideoPathAsync(movie, token);
         if (!TechnicalMediaReader.HasVideoDetails(nfo.FileInfo))
         {
+            using var timing = new TraceTiming("[Save] Read missing media details");
             var info = await TechnicalMediaReader.ReadAsync(movie.VideoFilePath, token);
             if (info is not null) nfo.FileInfo = info;
         }
@@ -643,22 +724,34 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var pendingArtworkTypes = Artwork.Where(image => image.PendingData is not null).Select(image => image.Type).ToHashSet();
         try
         {
-            if (!removals.Contains(ImageTypes.ClearLogo))
-                await ArtworkFiles.EnsureKodiMovieArtworkAsync(movie.FolderPath, movie.VideoFilePath, token);
-            await Task.Run(() => ArtworkOptimizer.OptimizeActorPortraitsAsync(movie.FolderPath, nfo.Actors, (ArtworkProfile)ArtworkOptimizationProfile, token), token);
-            await Task.Run(() => metadata.SaveMovieAsync(nfo, movie.FolderPath, movie.VideoFilePath, false, token,
-            saveImage: (folder, stem, image, ct) => pendingArtworkTypes.Contains(image.Type)
-                ? ArtworkOptimizer.SaveMovieImageAsync(folder, stem, image, (ArtworkProfile)ArtworkOptimizationProfile, ct)
-                : Task.CompletedTask), token);
+            if (!removals.Contains(ImageTypes.ClearLogo) && namingMode is null)
+            {
+                using var timing = new TraceTiming("[Save] Ensure Kodi clearlogo");
+                await Task.Run(() => ArtworkFiles.EnsureKodiMovieArtworkAsync(movie.FolderPath, movie.VideoFilePath, token), token);
+            }
+            using (new TraceTiming("[Save] Cast portraits"))
+                await Task.Run(() => ArtworkOptimizer.OptimizeActorPortraitsAsync(movie.FolderPath, nfo.Actors, (ArtworkProfile)ArtworkOptimizationProfile, token), token);
+            using (new TraceTiming("[Save] NFO, artwork and database"))
+                await Task.Run(() => metadata.SaveMovieAsync(nfo, movie.FolderPath, movie.VideoFilePath, false, token,
+                saveImage: (folder, stem, image, ct) => pendingArtworkTypes.Contains(image.Type)
+                    ? ArtworkOptimizer.SaveMovieImageAsync(folder, stem, image, (ArtworkProfile)ArtworkOptimizationProfile, ct)
+                    : Task.CompletedTask, namingMode: namingMode), token);
+            if (namingMode is { } mode)
+            {
+                using var timing = new TraceTiming("[Save] Kodi file naming");
+                await Task.Run(() => ArtworkFiles.MigrateMovieNamesAsync(movie.FolderPath, movie.VideoFilePath, mode,
+                    pendingArtworkTypes, removals.ToHashSet(), token), token);
+            }
             if (removals.Length > 0)
             {
+                using var timing = new TraceTiming("[Save] Remove artwork");
                 await Task.Run(() => ArtworkFiles.RemoveNamed(movie.FolderPath, removals.SelectMany(type => ArtworkFiles.MovieStems(movie.VideoFilePath, type)), token), token);
                 await metadata.RemoveArtworkCacheAsync(movie.Id, removals, token);
                 removedArtwork.Remove(movie.Id);
             }
         }
         finally { if (artworkChanged) ArtworkPreviewCache.Shared.InvalidateFolder(movie.FolderPath); }
-        await RefreshSavedMovieAsync(movie.Id);
+        using (new TraceTiming("[Save] Reload saved movie")) await RefreshSavedMovieAsync(movie.Id);
         Status = "Metadaten gespeichert. Die vorherige NFO wurde als .bak gesichert.";
     });
 

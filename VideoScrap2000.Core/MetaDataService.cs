@@ -130,7 +130,7 @@ public class MetadataService : IDisposable
 		// 2. Erstellung der vollständigen SQL-Abfrage
 		// ----------------------------------------------------
 		var query = $@"SELECT M.Id, M.Title, M.Year, M.Rating, M.Runtime, M.FolderPath, M.Plot, M.VideoFilePath, ";
-		query += "GROUP_CONCAT(G.Name, ', ') AS GenresString, M.ScrapStatus FROM Movie M LEFT JOIN MovieGenre MG ON M.Id = MG.MovieId ";
+		query += "GROUP_CONCAT(G.Name, ', ') AS GenresString, M.ScrapStatus, M.DateAdded FROM Movie M LEFT JOIN MovieGenre MG ON M.Id = MG.MovieId ";
 		query += $"LEFT JOIN Genre G ON MG.GenreId = G.Id {whereClause} GROUP BY ";
 		query += "M.Id, M.Title, M.Year, M.Rating, M.Runtime, M.FolderPath, M.Plot, M.VideoFilePath ORDER BY M.Title ASC;";
 
@@ -172,7 +172,9 @@ public class MetadataService : IDisposable
 
 							VideoFilePath = reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
 							GenresString = reader.IsDBNull(8) ? string.Empty : reader.GetString(8),
-                            IsPlaceholder = reader.GetInt32(9) == 1
+                            IsPlaceholder = reader.GetInt32(9) == 1,
+                            CachedMetadataCapturedAtUtc = reader.GetInt32(9) == 1 || reader.IsDBNull(10) ? null
+                                : DateTime.TryParse(reader.GetString(10), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var captured) ? captured : null
 						});
 					}
 					return localMovies;
@@ -388,20 +390,23 @@ public class MetadataService : IDisposable
 			string videoFilePath,
 			bool isPlaceholder,
 			CancellationToken cancellationToken, bool writeFiles = true,
-            Func<string, string, ImageCacheItem, CancellationToken, Task>? saveImage = null)
+            Func<string, string, ImageCacheItem, CancellationToken, Task>? saveImage = null, MovieSourceMode? namingMode = null)
 	{
 
 		if (writeFiles && !isPlaceholder)
         {
-            await MovieManager.SaveNfoFileAsync(movieNfo, folderPath, videoFilePath, cancellationToken);
+            using (new TraceTiming("[Save] NFO file"))
+            await MovieManager.SaveNfoFileAsync(movieNfo, folderPath, videoFilePath, cancellationToken, namingMode);
+            using (new TraceTiming("[Save] Movie artwork files"))
             await MovieManager.SynchronizeMovieImagesAsync(folderPath,
-                Path.GetFileNameWithoutExtension(videoFilePath), movieNfo.FanArtPics
+                namingMode == MovieSourceMode.Folder ? "" : Path.GetFileNameWithoutExtension(videoFilePath), movieNfo.FanArtPics
                 .Where(p => p.ImageData is { Length: > 0 })
                 .Select(p => new ImageCacheItem { Type = p.ImageType ?? "", Data = p.ImageData! }).ToList(), cancellationToken, saveImage);
         }
 
         // Die gesamte Speicherlogik läuft nun im thread-sicheren, asynchronen Block
     Trace.WriteLine($"Aktualisiere DB ({movieNfo.Title})");
+    using var databaseTiming = new TraceTiming("[Save] Database transaction");
     await _dbManager.ExecuteAsync(async connection =>
 		{
 			// Starte eine Transaktion innerhalb der gesicherten Verbindung
@@ -1769,17 +1774,18 @@ public class MovieViewModel : System.ComponentModel.INotifyPropertyChanged
 {
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     public MovieFileFacts? FileFacts { get; private set; }
-    public bool MissingMetadata => FileFacts is { IsAvailable: true, HasMetadata: false };
+    public bool MissingMetadata => FileFacts is null ? IsPlaceholder : FileFacts is { IsAvailable: true, HasMetadata: false };
     public bool IsFolderUnavailable => FileFacts is { IsAvailable: false };
     public string FileDateText => FileFacts?.Modified?.ToString("dd.MM.yyyy HH:mm") ?? "–";
-    public DateTime? MetadataCapturedAtUtc => FileFacts?.NfoCreatedAtUtc;
+    public DateTime? CachedMetadataCapturedAtUtc { get; init; }
+    public DateTime? MetadataCapturedAtUtc => FileFacts is null ? CachedMetadataCapturedAtUtc : FileFacts.NfoCreatedAtUtc;
     public string MetadataCapturedDateText => MetadataCapturedAtUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "–";
     public bool IsPlaceholder { get; set; }
     public string VersionLabel { get; set; } = "";
     public bool HasVersionLabel => VersionLabel.Length > 0;
     public string MetadataStatus => IsFolderUnavailable ? "Ordner nicht erreichbar" : MissingMetadata ? "Neu" : "";
     public bool HasMetadataStatus => MetadataStatus.Length > 0;
-    public void UpdateFileFacts(MovieFileFacts facts)
+    public void UpdateFileFacts(MovieFileFacts? facts)
     {
         FileFacts = facts;
         foreach (var property in new[] { nameof(FileFacts), nameof(MissingMetadata), nameof(IsFolderUnavailable), nameof(FileDateText), nameof(MetadataCapturedAtUtc), nameof(MetadataCapturedDateText), nameof(MetadataStatus), nameof(HasMetadataStatus) })

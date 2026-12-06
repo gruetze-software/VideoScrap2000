@@ -61,6 +61,7 @@ public partial class MainWindow : Window
             if (!IsVisible) return;
             MovieList.SelectedIndex = model.Movies.Count > 0 ? 0 : -1;
             if (model.SelectedMovie is { } movie) MovieList.ScrollIntoView(movie);
+            model.StartBackgroundFileChecks();
         };
         Closing += (_, e) =>
         {
@@ -415,6 +416,11 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(path)) return;
         try
         {
+            if (!await Task.Run(() => TechnicalMediaReader.HasMediaFile(path)))
+            {
+                model.Status = "Die Videodatei konnte nicht mit der Standardanwendung geöffnet werden.";
+                return;
+            }
             var file = await StorageProvider.TryGetFileFromPathAsync(path);
             if (file is null || !await DefaultFileLauncher.LaunchAsync(this, file))
                 model.Status = "Die Videodatei konnte nicht mit der Standardanwendung geöffnet werden.";
@@ -436,7 +442,7 @@ public partial class MainWindow : Window
             && nfo.TmdbIdFromUnique.GetValueOrDefault() <= 0;
         var previousArtworkLanguage = model.MovieArtworkLanguage;
         var title = firstLookup && selectedMovie.MissingMetadata
-            ? MovieNameParser.SearchTitleFromFolder(selectedMovie.FolderPath) : model.Title;
+            ? model.MovieSearchTitle(selectedMovie) : model.Title;
         var tmdbId = existingId > 0 ? existingId : nfo.TmdbIdFromUnique.GetValueOrDefault();
         var dialog = new ScrapeWindow(title, "", model.Year, model.MetadataLanguage, model.Scrapers,
             languageOverride: nfo.ScrapeLanguage, recentLanguages: model.RecentScrapeLanguages, rememberLanguage: model.RememberScrapeLanguage,

@@ -7,6 +7,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        DebugProtocol.Start();
         try
         {
             if (args.Contains("--startup-check", StringComparer.OrdinalIgnoreCase))

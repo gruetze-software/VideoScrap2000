@@ -33,6 +33,7 @@ public sealed class ScanRegressionTests : IDisposable
 
         using var model = new MainViewModel(database, new AppSettings { MovieFolders = [library] });
         await model.ReloadAsync(Ct);
+        await model.ArtworkLoadingTask;
         Assert.Collection(model.Movies.OrderBy(movie => movie.Title),
             movie => Assert.Equal(("Avatar", "2009", newVideo), (movie.Title, movie.Year, movie.VideoFilePath)),
             movie => Assert.Equal(("Saved Title", "2001", existingVideo), (movie.Title, movie.Year, movie.VideoFilePath)));

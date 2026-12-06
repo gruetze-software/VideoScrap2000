@@ -16,10 +16,23 @@ public static class TechnicalMediaReader
 
     public static async Task<MovieFileInfo?> ReadAsync(string path, CancellationToken token, bool reportFailure = false)
     {
+        using var timing = new TraceTiming($"[MediaInfo] Read {path}");
         try
         {
+            token.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                if (reportFailure) throw new FileNotFoundException("Keine Videodatei vorhanden.");
+                return null;
+            }
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.Asynchronous);
+            if (stream.Length == 0)
+            {
+                System.Diagnostics.Trace.WriteLine($"MediaInfo: skipping empty file: {path}");
+                if (reportFailure) throw new InvalidDataException("Die Videodatei ist leer.");
+                return null;
+            }
             var result = await Analyzer.AnalyzeAsync(stream, leaveOpen: true, cancellationToken: token);
             token.ThrowIfCancellationRequested();
             var info = result.Success ? Convert(result) : null;
@@ -41,6 +54,13 @@ public static class TechnicalMediaReader
             if (reportFailure) throw;
             return null;
         }
+    }
+
+    public static bool HasMediaFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        try { return new FileInfo(path) is { Exists: true, Length: > 0 }; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private static async Task<MovieFileInfo?> ReadMatroskaHeaderAsync(string path, CancellationToken token)

@@ -162,7 +162,7 @@ public sealed class MovieScrapeLanguageTests
             Assert.Equal("de-DE", model.ArtworkLanguage);
             await model.SaveCommand.ExecuteAsync(null);
             await model.ArtworkLoadingTask;
-            var nfo = Path.Combine(library, "Bilar", "movie.nfo");
+            var nfo = Path.Combine(library, "Bilar", "Bilar.nfo");
             Assert.Equal("sv", (string?)XDocument.Load(nfo).Root!.Element("videoscrap2000-scrape-language"));
 
             var otherDatabase = new DatabaseManager(Path.Combine(root, "second.sqlite"));

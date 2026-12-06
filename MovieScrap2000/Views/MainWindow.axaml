@@ -105,7 +105,7 @@
                 <StackPanel Grid.Column="2" Spacing="6">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Text="{Binding Title}" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0"/>
-                    <views:MediaBadgesView Grid.Column="1" Info="{Binding MediaInfo}" FilePath="{Binding SelectedMovie.VideoFilePath}" MaxWidth="350"/>
+                    <views:MediaBadgesView Grid.Column="1" Info="{Binding MediaInfo}" FilePath="{Binding SelectedVideoPath}" FolderPath="{Binding SelectedFolderPath}" MaxWidth="350"/>
                   </Grid>
                   <TextBlock Text="{Binding Tagline}" Classes="secondary" FontStyle="Italic" TextWrapping="Wrap"/>
                   <Grid ColumnDefinitions="*,Auto">
@@ -258,6 +258,12 @@
         <views:SeriesView DataContext="{Binding Series}"/>
       </TabItem>
     </TabControl>
-    <TextBlock Grid.Row="2" Margin="2,14,2,0" Text="{Binding Status}" IsVisible="{Binding !IsBusy}" Classes="secondary" FontSize="14" TextWrapping="Wrap"/>
+    <StackPanel Grid.Row="2" Margin="2,10,2,0" Spacing="5">
+      <StackPanel IsVisible="{Binding IsCheckingFiles}" Spacing="4">
+        <TextBlock Text="{Binding FileCheckInfo}" Classes="secondary" FontSize="11" TextWrapping="Wrap"/>
+        <ProgressBar Height="3" Minimum="0" Maximum="{Binding FileCheckTotal}" Value="{Binding FileCheckCompleted}"/>
+      </StackPanel>
+      <TextBlock Text="{Binding Status}" IsVisible="{Binding !IsBusy}" Classes="secondary" FontSize="14" TextWrapping="Wrap"/>
+    </StackPanel>
   </Grid>
 </Window>

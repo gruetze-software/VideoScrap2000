@@ -9,6 +9,18 @@ public sealed class AppSettings
     // Null means an older settings file; an empty list intentionally has no sources.
     public List<string>? MovieFolders { get; set; }
     public List<string>? SeriesFolders { get; set; }
+    public bool IncludeMovieFoldersWithoutVideo { get; set; }
+    public Dictionary<string, MovieSourceMode> MovieSourceModes { get; set; } = new(LibrarySources.PathComparer);
+    public MovieSourceMode? GetMovieSourceModeOverride(string folder)
+    {
+        var source = GetMovieFolders().OrderByDescending(path => path.Length)
+            .FirstOrDefault(path => LibrarySources.ContainsFolder([path], folder));
+        if (source is not null)
+            foreach (var pair in MovieSourceModes ?? [])
+                if (LibrarySources.PathComparer.Equals(pair.Key, source)) return pair.Value;
+        return IncludeMovieFoldersWithoutVideo ? MovieSourceMode.Folder : null;
+    }
+    public MovieSourceMode GetMovieSourceMode(string folder) => GetMovieSourceModeOverride(folder) ?? MovieSourceMode.File;
     public List<string> GetMovieFolders() => LibrarySources.Normalize(MovieFolders ?? [LibraryPath]);
     public List<string> GetSeriesFolders() => LibrarySources.Normalize(SeriesFolders ?? [SeriesPath]);
     public string Language { get; set; } = "System";

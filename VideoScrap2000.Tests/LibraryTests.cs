@@ -151,7 +151,7 @@ public sealed class LibraryTests : IDisposable
     [InlineData("Film.nfo")]
     [InlineData("Movie.nfo")]
     [InlineData("Imported.nfo")]
-    public async Task NewMoviesUseMovieNfoWhileExistingNamesAndDatabaseTimestampsArePreserved(string? existingName)
+    public async Task NewMoviesUseVideoNfoWhileExistingNamesAndDatabaseTimestampsArePreserved(string? existingName)
     {
         var video = Path.Combine(root, "Film.mkv");
         await File.WriteAllBytesAsync(video, [0], Ct);
@@ -160,7 +160,7 @@ public sealed class LibraryTests : IDisposable
         var database = new DatabaseManager(Path.Combine(root, "cache.sqlite"));
         await database.InitializeDatabaseAsync();
         using var metadata = new MetadataService(database);
-        var expected = Path.Combine(root, existingName ?? "movie.nfo");
+        var expected = Path.Combine(root, existingName ?? "Film.nfo");
         foreach (var title in new[] { "First save", "Second save" })
         {
             await metadata.SaveMovieAsync(new Movie { Title = title }, root, video, false, Ct);

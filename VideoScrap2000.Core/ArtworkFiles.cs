@@ -21,6 +21,7 @@ public static class ArtworkFiles
         if (!ImageTypes.AllTypes.Contains(type)) throw new ArgumentException("Unbekannter Bildtyp.");
         var suffix = type == ImageTypes.DiskArt ? "discart" : type.ToLowerInvariant();
         var legacy = type == ImageTypes.ClearLogo ? "logo" : suffix;
+        if (string.IsNullOrEmpty(video)) return new[] { suffix, legacy }.Distinct(StringComparer.OrdinalIgnoreCase);
         return new[] { Path.GetFileNameWithoutExtension(video) + "-" + suffix, suffix,
             Path.GetFileNameWithoutExtension(video) + "-" + legacy, legacy, type.ToLowerInvariant() }.Distinct(StringComparer.OrdinalIgnoreCase);
     }
@@ -39,13 +40,13 @@ public static class ArtworkFiles
             ImageTypes.ClearArt => "clearart", ImageTypes.Banner => "banner", ImageTypes.Landscape => "landscape",
             ImageTypes.KeyArt => "keyart", ImageTypes.DiskArt => "discart", _ => throw new ArgumentException("Unbekannter Bildtyp.")
         };
-        return SaveNamedAsync(folder, videoName + "-" + suffix, image.Data, token);
+        return SaveNamedAsync(folder, string.IsNullOrEmpty(videoName) ? suffix : videoName + "-" + suffix, image.Data, token);
     }
 
     public static async Task EnsureKodiMovieArtworkAsync(string folder, string video, CancellationToken token)
     {
         var basename = Path.GetFileNameWithoutExtension(video);
-        var stem = basename + "-clearlogo";
+        var stem = string.IsNullOrEmpty(basename) ? "clearlogo" : basename + "-clearlogo";
         var extensions = new[] { ".png", ".jpg", ".jpeg", ".webp" };
         if (extensions.Any(extension => File.Exists(Path.Combine(folder, stem + extension)))) return;
         var legacy = new[] { basename + "-logo", "clearlogo", "logo" }
@@ -63,6 +64,7 @@ public static class ArtworkFiles
             : throw new InvalidDataException("Unterstützt werden PNG-, JPEG- und WebP-Bilder.");
         var stem = Path.Combine(folder, name);
         var path = stem + extension;
+        using var timing = new TraceTiming($"[Artwork write] {path}; bytes={bytes.Length}");
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -77,5 +79,36 @@ public static class ArtworkFiles
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
         return path;
+    }
+
+    public static async Task MigrateMovieNamesAsync(string folder, string video, MovieSourceMode mode,
+        IReadOnlySet<string> changedTypes, IReadOnlySet<string> removedTypes, CancellationToken token)
+    {
+        var files = Directory.GetFiles(folder);
+        foreach (var type in ImageTypes.AllTypes.Where(type => !removedTypes.Contains(type)))
+        {
+            token.ThrowIfCancellationRequested();
+            var suffix = type == ImageTypes.DiskArt ? "discart" : type.ToLowerInvariant();
+            var targetStem = mode == MovieSourceMode.Folder || string.IsNullOrEmpty(video) ? suffix : Path.GetFileNameWithoutExtension(video) + "-" + suffix;
+            var stems = ArtworkFiles.MovieStems(video, type).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var candidates = files.Where(path => stems.Contains(Path.GetFileNameWithoutExtension(path)) &&
+                Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").ToArray();
+            if (candidates.Length == 0 && string.IsNullOrEmpty(video))
+            {
+                var legacy = files.Where(path => stems.Any(stem => Path.GetFileNameWithoutExtension(path).EndsWith("-" + stem, StringComparison.OrdinalIgnoreCase)) &&
+                    Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").Take(2).ToArray();
+                if (legacy.Length == 1) candidates = legacy;
+            }
+            var target = candidates.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(targetStem, StringComparison.OrdinalIgnoreCase));
+            var source = changedTypes.Contains(type) ? target : MovieStems(video, type)
+                .Select(stem => candidates.FirstOrDefault(path => Path.GetFileNameWithoutExtension(path).Equals(stem, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(path => path is not null) ?? (string.IsNullOrEmpty(video) && candidates.Length == 1 ? candidates[0] : null);
+            if (source is null) continue;
+            target ??= Path.Combine(folder, targetStem + Path.GetExtension(source));
+            if (!LibrarySources.PathComparer.Equals(source, target))
+                target = await SaveNamedAsync(folder, targetStem, await File.ReadAllBytesAsync(source, token), token);
+            foreach (var oldPath in candidates.Where(path => !LibrarySources.PathComparer.Equals(path, target)))
+                if (File.Exists(oldPath)) File.Move(oldPath, oldPath + ".bak", true);
+        }
     }
 }

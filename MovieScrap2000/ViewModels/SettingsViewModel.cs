@@ -29,6 +29,42 @@ public partial class SettingsViewModel : ObservableObject
     public string SeriesPath { get => SeriesFolders.FirstOrDefault() ?? ""; set { SeriesFolders.Clear(); if (!string.IsNullOrWhiteSpace(value)) SeriesFolders.Add(value); } }
     public string AddFolderText => Localization.Locale.T("Ordner hinzufügen …");
     public string MovieSourcesTitle => Localization.Locale.T("Filmquellen");
+    public string IncludeMovieFoldersWithoutVideoText => Localization.Locale.T("Ordner ohne Videodatei ebenfalls als Filme führen");
+    public string IncludeMovieFoldersWithoutVideoInfo => Localization.Locale.T("Nur direkte Unterordner der Filmquellen. Metadaten und Artworks können auch ohne Video verwaltet werden.");
+    [ObservableProperty] private bool includeMovieFoldersWithoutVideo;
+    public Dictionary<string, MovieScrap2000.MovieSourceMode> MovieSourceModes { get; } = new(MovieScrap2000.LibrarySources.PathComparer);
+    [ObservableProperty] private string? selectedMovieFolder;
+    [ObservableProperty] private int movieSourceModeIndex;
+    private bool selectingMovieSource;
+    public bool HasSelectedMovieFolder => SelectedMovieFolder is not null;
+    public bool IsFileBasedMovieSource { get => MovieSourceModeIndex == 0; set { if (value) MovieSourceModeIndex = 0; } }
+    public bool IsFolderBasedMovieSource { get => MovieSourceModeIndex == 1; set { if (value) MovieSourceModeIndex = 1; } }
+    public string MovieSourceModeTitle => Localization.Locale.T("Suchbegriff und Kodi-Dateinamen für diese Filmquelle");
+    public string MovieSourceExpertTitle => Localization.Locale.T("Experteneinstellungen");
+    public string KodiSourceHelpText => Localization.Locale.T("Kodi-Quelleneinstellungen öffnen");
+    public string FileBasedMovieSourceText => Localization.Locale.T("Videodateiname (Standard)");
+    public string FolderBasedMovieSourceText => Localization.Locale.T("Ordnername und kurze Kodi-Dateinamen");
+    public string MovieSourceModeInfo => Localization.Locale.T(MovieSourceModeIndex == 1
+        ? "Jeder direkte Unterordner ist ein Film, auch ohne Video. Suche nach Ordnername; neue Dateien: movie.nfo, poster.jpg, fanart.jpg, clearlogo.png. In Kodi muss „Filme liegen in separaten Ordnern, die dem Filmtitel entsprechen“ eingeschaltet sein."
+        : "Ein Film pro Unterordner mit Videodatei. Suche nach Videodateiname; neue Dateien: Videoname.nfo, Videoname-poster.jpg usw. In Kodi kann „Filme liegen in separaten Ordnern, die dem Filmtitel entsprechen“ ausgeschaltet bleiben.");
+    public string MovieSourceModeLimits => Localization.Locale.T("Beide Modi unterstützen derzeit einen Film pro Unterordner, nicht mehrere Filme im selben Ordner. Videolose Ordner sind Katalogeinträge in VideoScrap; Kodi benötigt einen Medieneintrag, z. B. eine Videodatei oder einen .disc-Platzhalter.");
+    public string MovieSourceModeMigration => Localization.Locale.T("Beim Wechsel der Benennung werden zugeordnete NFOs und Artworks erst beim nächsten Speichern übernommen. Bisherige Dateien werden als .bak gesichert. Lange Artwork-Dateinamen haben in Kodi Vorrang vor kurzen. Prüfe dieselbe Einstellung auch in Kodi; VideoScrap ändert Kodi nicht.");
+    partial void OnSelectedMovieFolderChanged(string? value)
+    {
+        selectingMovieSource = true;
+        MovieSourceModeIndex = value is not null && MovieSourceModes.TryGetValue(value, out var mode)
+            ? (int)mode : IncludeMovieFoldersWithoutVideo ? 1 : 0;
+        selectingMovieSource = false;
+        OnPropertyChanged(nameof(HasSelectedMovieFolder));
+    }
+    partial void OnMovieSourceModeIndexChanged(int value)
+    {
+        if (!selectingMovieSource && SelectedMovieFolder is not null)
+            MovieSourceModes[SelectedMovieFolder] = value == 1 ? MovieScrap2000.MovieSourceMode.Folder : MovieScrap2000.MovieSourceMode.File;
+        OnPropertyChanged(nameof(IsFileBasedMovieSource));
+        OnPropertyChanged(nameof(IsFolderBasedMovieSource));
+        OnPropertyChanged(nameof(MovieSourceModeInfo));
+    }
     public string SeriesSourcesTitle => Localization.Locale.T("Serienquellen");
     public string RemoveFolderText => Localization.Locale.T("Ausgewählte entfernen");
     public string SourcesInfo => Localization.Locale.T("Jede Quelle enthält die Unterordner deiner Filme oder Serien. Das Entfernen einer Quelle löscht keine Dateien.");
@@ -49,6 +85,8 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool isSelectingFolder;
     public MovieScrap2000.ScraperSettings Scrapers { get; set; } = new();
     public string ScrapersTitle => Localization.Locale.T("Scraper …");
+    public string DebugProtocolAction => Localization.Locale.T("Debug-Protokoll speichern …");
+    public string DebugProtocolInfo => Localization.Locale.T("Enthält Zeitmessungen, Fehlermeldungen, Filmtitel und lokale Dateipfade aus der aktuellen Sitzung.");
 
     internal void RefreshLanguage()
     {

@@ -52,7 +52,7 @@ public sealed class MediaDetailsTests
         Assert.Equal(5, panel.Children.OfType<Avalonia.Controls.Shapes.Path>().Count());
         Assert.Equal(2, panel.Children.OfType<Avalonia.Controls.Image>().Count());
         Assert.Empty(panel.Children.OfType<Avalonia.Controls.TextBlock>());
-        Assert.Equal(2, panel.Children.OfType<Avalonia.Controls.Button>().Count());
+        Assert.Single(panel.Children.OfType<Avalonia.Controls.Button>());
     }
 
     [AvaloniaFact]

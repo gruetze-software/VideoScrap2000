@@ -18,13 +18,16 @@ public partial class SettingsWindow : Window
         this.main = main;
         draft = new() { IsDemo = main?.IsDemo ?? false, LibraryPath = main?.LibraryPath ?? "", SeriesPath = main?.SeriesPath ?? "", ThemeIndex = main?.ThemeIndex ?? 0,
             LanguageIndex = main?.LanguageIndex ?? 0, MetadataLanguageIndex = main?.MetadataLanguageIndex ?? 0, ArtworkLanguageIndex = main?.ArtworkLanguageIndex ?? 0,
-            UseFanartBackground = main?.UseFanartBackground ?? false, TabPosition = main?.TabPosition ?? 0, ArtworkOptimizationProfile = main?.ArtworkOptimizationProfile ?? 0 };
+            UseFanartBackground = main?.UseFanartBackground ?? false, TabPosition = main?.TabPosition ?? 0, ArtworkOptimizationProfile = main?.ArtworkOptimizationProfile ?? 0,
+            IncludeMovieFoldersWithoutVideo = main?.IncludeMovieFoldersWithoutVideo ?? false };
         DataContext = draft;
         draft.Scrapers = main?.Scrapers.Copy() ?? new();
         if (main is not null)
         {
             draft.MovieFolders.Clear(); foreach (var path in main.MovieFolders) draft.MovieFolders.Add(path);
             draft.SeriesFolders.Clear(); foreach (var path in main.SeriesFolders) draft.SeriesFolders.Add(path);
+            foreach (var pair in main.MovieSourceModes) draft.MovieSourceModes[pair.Key] = pair.Value;
+            draft.SelectedMovieFolder = draft.MovieFolders.FirstOrDefault();
             var originalTheme = main.ThemeIndex;
             var originalLanguage = main.LanguageIndex;
             draft.PropertyChanged += (_, e) =>
@@ -70,6 +73,7 @@ public partial class SettingsWindow : Window
             {
                 if (!target.Contains(path, MovieScrap2000.LibrarySources.PathComparer)) target.Add(path);
             }
+            if (!series && draft.SelectedMovieFolder is null) draft.SelectedMovieFolder = draft.MovieFolders.FirstOrDefault();
             draft.Status = "";
         }
         catch (Exception ex) { draft.Status = ex.Message; }
@@ -95,7 +99,10 @@ public partial class SettingsWindow : Window
     {
         try
         {
-            main?.ApplySettings(draft.MovieFolders, draft.SeriesFolders, draft.ThemeIndex, draft.LanguageIndex, draft.MetadataLanguageIndex, draft.ArtworkLanguageIndex, draft.UseFanartBackground, draft.ArtworkOptimizationProfile, draft.Scrapers, tabPosition: draft.TabPosition);
+            var modes = new Dictionary<string, MovieSourceMode>(draft.MovieSourceModes, LibrarySources.PathComparer);
+            foreach (var source in draft.MovieFolders)
+                modes.TryAdd(source, draft.IncludeMovieFoldersWithoutVideo ? MovieSourceMode.Folder : MovieSourceMode.File);
+            main?.ApplySettings(draft.MovieFolders, draft.SeriesFolders, draft.ThemeIndex, draft.LanguageIndex, draft.MetadataLanguageIndex, draft.ArtworkLanguageIndex, draft.UseFanartBackground, draft.ArtworkOptimizationProfile, draft.Scrapers, tabPosition: draft.TabPosition, includeMovieFoldersWithoutVideo: false, movieSourceModes: modes);
             saved = true;
             Close();
         }
@@ -107,6 +114,37 @@ public partial class SettingsWindow : Window
         if (await dialog.ShowDialog<MovieScrap2000.ScraperSettings?>(this) is { } result) draft.Scrapers = result;
     }
     private void Cancel(object? sender, RoutedEventArgs e) => Close();
+    private async void OpenKodiSourceHelp(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!await Launcher.LaunchUriAsync(new Uri("https://kodi.wiki/view/Adding_video_sources#Set_Content")))
+                draft.Status = Localization.Locale.T("Der Link konnte nicht geöffnet werden.");
+        }
+        catch (Exception ex) { draft.Status = ex.Message; }
+    }
+    private async void ExportDebugProtocol(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = Localization.Locale.T("Debug-Protokoll speichern …"),
+                SuggestedFileName = $"VideoScrap2000-debug-{DateTime.Now:yyyyMMdd-HHmmss}.log",
+                DefaultExtension = "log",
+                FileTypeChoices = [new FilePickerFileType(Localization.Locale.T("Debug-Protokoll")) { Patterns = ["*.log", "*.txt"] }]
+            });
+            if (file is null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await DebugProtocol.Session.ExportAsync(stream);
+            draft.Status = Localization.Locale.T("Debug-Protokoll gespeichert.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            System.Diagnostics.Trace.WriteLine($"[Diagnostics] Export failed: {ex.Message}");
+            draft.Status = Localization.Locale.T("Debug-Protokoll konnte nicht gespeichert werden: {0}").Replace("{0}", ex.Message);
+        }
+    }
     private async void OptimizeExisting(object? sender, RoutedEventArgs e)
         => await new ArtworkOptimizationWindow("", draft.ArtworkOptimizationProfile).ShowDialog(this);
     private void SwitchDemo(object? sender, RoutedEventArgs e) { SwitchDemoRequested = true; Close(); }
