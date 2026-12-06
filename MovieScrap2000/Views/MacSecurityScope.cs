@@ -29,8 +29,10 @@ internal sealed class MacSecurityScope : IDisposable
         {
             // Resolve without UI and explicitly request the persisted security scope.
             resolved = CFURLCreateByResolvingBookmarkData(IntPtr.Zero, data, (1u << 8) | (1u << 10),
-                IntPtr.Zero, IntPtr.Zero, out _, out error);
-            if (resolved == IntPtr.Zero || CFURLStartAccessingSecurityScopedResource(resolved) == 0)
+                IntPtr.Zero, IntPtr.Zero, out var stale, out error);
+            var activated = resolved != IntPtr.Zero && CFURLStartAccessingSecurityScopedResource(resolved) != 0;
+            System.Diagnostics.Trace.WriteLine($"[Folder access] Native bookmark: resolved={resolved != IntPtr.Zero}; stale={stale != 0}; activated={activated}.");
+            if (!activated)
                 throw new IOException(Localization.Locale.T("Der gespeicherte Ordnerzugriff konnte nicht aktiviert werden."));
             var result = new MacSecurityScope(resolved);
             resolved = IntPtr.Zero;

@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         {
             string? accessError = null;
             try { if (!model.IsDemo) await MacFolderAccess.RestoreAsync(StorageProvider, model.MovieFolders.Concat(model.SeriesFolders)); }
-            catch (Exception ex) { accessError = ex.Message; }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine($"[Folder access] Restore failed: {ex}"); accessError = ex.Message; }
             await model.InitializeAsync();
             if (accessError is not null) model.Status = accessError;
             if (!IsVisible) return;

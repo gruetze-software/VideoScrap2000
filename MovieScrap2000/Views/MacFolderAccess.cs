@@ -13,21 +13,32 @@ internal static class MacFolderAccess
 
     internal static void Retain() => users++;
 
+    private static string NormalizePath(string path) => LibrarySources.Normalize([path])[0];
+
+    internal static void LoadBookmarks(IEnumerable<KeyValuePair<string, string>> entries)
+    {
+        foreach (var entry in entries) Bookmarks[NormalizePath(entry.Key)] = entry.Value;
+    }
+
+    internal static string? FindBookmark(string path) => Bookmarks.GetValueOrDefault(NormalizePath(path));
+
     internal static async Task RestoreAsync(IStorageProvider storage, IEnumerable<string> configuredFolders)
     {
+        System.Diagnostics.Trace.WriteLine($"[Folder access] Restore: Store={ReleaseUpdateCheck.IsMacAppStore}; bookmark file={FilePath}; exists={File.Exists(FilePath)}.");
         if (!ReleaseUpdateCheck.IsMacAppStore) return;
         if (File.Exists(FilePath))
-            foreach (var entry in JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(FilePath)) ?? [])
-                Bookmarks[entry.Key] = entry.Value;
+            LoadBookmarks(JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(FilePath)) ?? []);
+        System.Diagnostics.Trace.WriteLine($"[Folder access] Loaded bookmarks: {Bookmarks.Count}.");
         var errors = new List<string>();
-        foreach (var path in configuredFolders.Distinct(StringComparer.Ordinal))
+        foreach (var path in LibrarySources.Normalize(configuredFolders))
         {
             try
             {
                 if (OpenScopes.ContainsKey(path)) continue;
-                if (!Bookmarks.TryGetValue(path, out var bookmark) ||
-                    string.IsNullOrEmpty(bookmark))
+                var bookmark = FindBookmark(path);
+                if (string.IsNullOrEmpty(bookmark))
                 {
+                    System.Diagnostics.Trace.WriteLine($"[Folder access] No saved bookmark: {path}");
                     errors.Add(path);
                     continue;
                 }
@@ -37,6 +48,7 @@ internal static class MacFolderAccess
                     using var folder = await storage.OpenFolderBookmarkAsync(bookmark);
                     if (folder is null) throw new IOException(path);
                     OpenScopes[path] = scope;
+                    System.Diagnostics.Trace.WriteLine($"[Folder access] Restored scope: {path}");
                 }
                 catch { scope.Dispose(); throw; }
             }
@@ -50,6 +62,7 @@ internal static class MacFolderAccess
     internal static async Task RememberAsync(IStorageFolder folder)
     {
         if (!ReleaseUpdateCheck.IsMacAppStore || folder.TryGetLocalPath() is not { } path) return;
+        path = NormalizePath(path);
         var bookmark = await folder.SaveBookmarkAsync();
         if (string.IsNullOrEmpty(bookmark))
             throw new IOException(Localization.Locale.T("Der Ordnerzugriff konnte nicht dauerhaft gespeichert werden."));
@@ -58,6 +71,7 @@ internal static class MacFolderAccess
         OpenScopes[path] = scope;
         Bookmarks[path] = bookmark;
         await SaveBookmarksAsync();
+        System.Diagnostics.Trace.WriteLine($"[Folder access] Saved bookmark and activated scope: {path}");
     }
 
     private static async Task SaveBookmarksAsync()
@@ -80,12 +94,18 @@ internal static class MacFolderAccess
     internal static async Task ForgetUnconfiguredAsync(IEnumerable<string> configuredFolders)
     {
         if (!ReleaseUpdateCheck.IsMacAppStore) return;
-        var configured = configuredFolders.ToHashSet(StringComparer.Ordinal);
+        ForgetUnconfigured(configuredFolders);
+        await SaveBookmarksAsync();
+    }
+
+    internal static void ForgetUnconfigured(IEnumerable<string> configuredFolders)
+    {
+        var configured = LibrarySources.Normalize(configuredFolders).ToHashSet(StringComparer.Ordinal);
         foreach (var path in Bookmarks.Keys.Where(path => !configured.Contains(path)).ToArray())
         {
             Bookmarks.Remove(path);
             if (OpenScopes.Remove(path, out var scope)) scope.Dispose();
+            System.Diagnostics.Trace.WriteLine($"[Folder access] Removed unused bookmark: {path}");
         }
-        await SaveBookmarksAsync();
     }
 }

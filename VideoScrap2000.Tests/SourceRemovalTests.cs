@@ -66,6 +66,31 @@ public sealed class SourceRemovalTests : IDisposable
     }
 
     [Fact]
+    public void SavedFolderBookmarkSurvivesSourceNormalizationAndRestart()
+    {
+        var pickerPath = root + Path.DirectorySeparatorChar;
+        var bookmark = "persisted-bookmark";
+        MacFolderAccess.Release();
+        try
+        {
+            // Existing picker bookmarks can retain the trailing slash that source settings remove.
+            var stored = new Dictionary<string, string> { [pickerPath] = bookmark };
+            MacFolderAccess.LoadBookmarks(stored);
+            MacFolderAccess.ForgetUnconfigured([root]);
+            Assert.Equal(bookmark, MacFolderAccess.FindBookmark(root));
+            Assert.Equal(bookmark, MacFolderAccess.FindBookmark(pickerPath));
+            MacFolderAccess.Release();
+            // A second launch reloads persisted entries before applying the same source list.
+            MacFolderAccess.LoadBookmarks(stored);
+            MacFolderAccess.ForgetUnconfigured([pickerPath]);
+            Assert.Equal(bookmark, MacFolderAccess.FindBookmark(root));
+            MacFolderAccess.ForgetUnconfigured([]);
+            Assert.Null(MacFolderAccess.FindBookmark(root));
+        }
+        finally { MacFolderAccess.Release(); }
+    }
+
+    [Fact]
     public void MacBookmarkDecoderAcceptsOnlyTheKnownNativeFormat()
     {
         byte[] bytes = [.. "ava.v1.macOS"u8.ToArray(), 0, 0, 0, 0, 1, 2, 3];
