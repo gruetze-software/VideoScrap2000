@@ -14,6 +14,8 @@ $selfContained = if ($FrameworkDependent) { 'false' } else { 'true' }
 $project = Join-Path $repository 'MovieScrap2000/MovieScrap2000.csproj'
 [xml]$projectMetadata = Get-Content -LiteralPath $project -Raw
 $version = @($projectMetadata.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+[xml]$buildMetadata = Get-Content -LiteralPath (Join-Path $repository 'Directory.Build.props') -Raw
+$buildNumber = $buildMetadata.Project.PropertyGroup.VideoScrapBuildNumber
 $flavor = if ($FrameworkDependent) { '-framework-dependent' } else { '' }
 if ($MacAppStore) { $flavor = '-store-input' }
 $packageName = "VideoScrap2000-$version-$Runtime$flavor"
@@ -21,6 +23,8 @@ New-Item -ItemType Directory -Path $output -Force | Out-Null
 $singleFile = if ($MacAppStore) { 'true' } else { 'false' }
 dotnet publish $project -c Release -r $Runtime --self-contained $selfContained -o $output -p:PublishTrimmed=false "-p:PublishSingleFile=$singleFile" -p:IncludeNativeLibrariesForSelfExtract=false -p:IncludeAllContentForSelfExtract=false -p:PublishReadyToRun=false -p:UseSharedCompilation=false -m:1 -nr:false
 if ($LASTEXITCODE -ne 0) { throw 'Publish fehlgeschlagen.' }
+[ordered]@{ version=$version; buildNumber=$buildNumber } | ConvertTo-Json |
+    Set-Content -LiteralPath (Join-Path $output 'build-info.json') -Encoding utf8
 if ($MacAppStore -and (Test-Path -LiteralPath (Join-Path $output 'VideoScrap2000.dll'))) {
     throw 'The Mac App Store executable must bundle the managed application assemblies.'
 }
@@ -113,7 +117,7 @@ if ($Runtime.StartsWith('osx-')) {
         $dmg = Get-Item -LiteralPath ($packageBase + '.dmg')
         $dmgHash = (Get-FileHash -LiteralPath $dmg.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         [IO.File]::WriteAllText($dmg.FullName + '.sha256', "$dmgHash  $($dmg.Name)`n")
-        [ordered]@{ version=$version; runtime=$Runtime; archive=$dmg.Name; downloadBytes=$dmg.Length; sha256=$dmgHash;
+        [ordered]@{ version=$version; buildNumber=$buildNumber; runtime=$Runtime; archive=$dmg.Name; downloadBytes=$dmg.Length; sha256=$dmgHash;
             signed=($env:MACOS_SIGNING_MODE -eq 'developer-id'); notarized=($env:MACOS_SIGNING_MODE -eq 'developer-id') } |
             ConvertTo-Json | Set-Content -LiteralPath ($packageBase + '.dmg-info.json')
     }
@@ -132,6 +136,7 @@ $checksum = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerI
 [IO.File]::WriteAllText($archive + '.sha256', "$checksum  $(Split-Path -Leaf $archive)" + [Environment]::NewLine)
 $manifest = [ordered]@{
     version = $version
+    buildNumber = $buildNumber
     runtime = $Runtime
     selfContained = !$FrameworkDependent
     files = $fileCount

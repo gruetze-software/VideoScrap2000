@@ -38,6 +38,7 @@ internal sealed class DebugProtocol(int capacity = 2 * 1024 * 1024) : TraceListe
     {
         var header = new StringBuilder()
             .AppendLine($"VideoScrap 2000 {typeof(DebugProtocol).Assembly.GetName().Version}")
+            .AppendLine($"Build: {BuildInfo.Number}")
             .AppendLine($"Export: {DateTimeOffset.Now:O}")
             .AppendLine($"OS: {RuntimeInformation.OSDescription}; {RuntimeInformation.ProcessArchitecture}")
             .AppendLine($"Runtime: {RuntimeInformation.FrameworkDescription}; processors: {Environment.ProcessorCount}")

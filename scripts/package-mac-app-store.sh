@@ -33,15 +33,11 @@ APP="$WORK/VideoScrap 2000.app"
 }
 security cms -D -i "$PROFILE" > "$WORK/profile.plist"
 python3 - "$APP" "$WORK/profile.plist" "$ROOT/branding/macos/store-entitlements.plist" "$WORK/entitlements.plist" <<'PY'
-import datetime, hashlib, os, pathlib, plistlib, re, sys
+import datetime, hashlib, pathlib, plistlib, re, sys
 app, profile_path, template, output = map(pathlib.Path, sys.argv[1:])
 info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-build = os.environ.get('MAC_APP_STORE_BUILD_NUMBER')
-if build:
-    if not re.fullmatch(r'[0-9]{1,4}(\.[0-9]{1,2}){0,2}', build):
-        raise SystemExit('Invalid MAC_APP_STORE_BUILD_NUMBER.')
-    info['CFBundleVersion'] = build
-    (app / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+if not re.fullmatch(r'[0-9]{1,4}(\.[0-9]{1,2}){0,2}', info['CFBundleVersion']):
+    raise SystemExit('Invalid CFBundleVersion in Store input.')
 profile = plistlib.loads(profile_path.read_bytes())
 entitlements = plistlib.loads(template.read_bytes())
 granted = profile['Entitlements']

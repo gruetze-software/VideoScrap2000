@@ -4,7 +4,7 @@ Die Anleitung baut das aktuelle App-Symbol mit getrennten Ebenen nach. Als Arbei
 
 Die Vorlage enthält eine wolkige Textur. Für die neue Fassung ist ein glatter petrolfarbener Hintergrund mit einem dezenten Verlauf vorgesehen. Das lässt sich sauber bearbeiten und funktioniert auch als kleines App-Symbol.
 
-![Vorhandene Vorlage](VideoScrap-2000-icon.png)
+![Vorhandene Vorlage](../branding/icons/VideoScrap-2000-icon.png)
 
 ## 1. Arbeitsdatei vorbereiten
 
@@ -111,8 +111,8 @@ Für das Windows-Release wird aus der fertigen PNG eine **ICO-Datei mit mehreren
 
 | Vorhandene Datei | Verwendung |
 | --- | --- |
-| [VideoScrap-2000-icon.png](VideoScrap-2000-icon.png) | Fertige hochauflösende Zeichnung, 1024 × 1024 Pixel |
-| [VideoScrap-2000-icon.pdn](VideoScrap-2000-icon.pdn) | Bearbeitbare Zeichnung mit Paint.NET-Ebenen |
+| [VideoScrap-2000-icon.png](../branding/icons/VideoScrap-2000-icon.png) | Fertige hochauflösende Zeichnung, 1024 × 1024 Pixel |
+| [VideoScrap-2000-icon.pdn](../branding/icons/VideoScrap-2000-icon.pdn) | Bearbeitbare Zeichnung mit Paint.NET-Ebenen |
 | [videoscrap-2000.png](../MovieScrap2000/Assets/videoscrap-2000.png) | Aktuell eingebundenes App-Symbol, 256 × 256 Pixel |
 | [videoscrap-2000.ico](../MovieScrap2000/Assets/videoscrap-2000.ico) | Aktuell eingebundenes Windows-Symbol |
 

@@ -10,6 +10,8 @@
     <ApplicationIcon>Assets/videoscrap-2000.ico</ApplicationIcon>
     <Company>Grütze-Software</Company>
     <Version>1.5.6</Version>
+    <FileVersion>$(VideoScrapBuildNumber).0</FileVersion>
+    <InformationalVersion>$(Version)+build.$(VideoScrapBuildNumber)</InformationalVersion>
     <Copyright>© 2026 Grütze-Software</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
@@ -24,8 +26,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="VideoScrap2000.Tests" />
     <InternalsVisibleTo Include="VideoScrap2000.DisplaySmoke" />
-    <Compile Remove="Properties/**/*.cs" />
-    <EmbeddedResource Remove="Properties/**/*.resx" />
     <AvaloniaResource Include="Assets/**" Exclude="Assets/*.ico" />
     <EmbeddedResource Include="Localization/en.json" LogicalName="VideoScrap2000.Localization.en.json" />
     <EmbeddedResource Include="Localization/hu.json" LogicalName="VideoScrap2000.Localization.hu.json" />

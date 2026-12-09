@@ -10,11 +10,12 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$ROOT/scripts/apple-check-retry.sh"
 case "$RID" in osx-x64|osx-arm64) ;; *) exit 2 ;; esac
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
-BUNDLE_VERSION=$VERSION
-if [[ $FORMAT == store-input && -n ${MAC_APP_STORE_BUILD_NUMBER:-} ]]; then
-  [[ $MAC_APP_STORE_BUILD_NUMBER =~ ^[0-9]{1,4}(\.[0-9]{1,2}){0,2}$ ]] || { echo 'Invalid Store build number.' >&2; exit 2; }
-  BUNDLE_VERSION=$MAC_APP_STORE_BUILD_NUMBER
-fi
+BUNDLE_VERSION=$(python3 - "$PUBLISH/build-info.json" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1]))['buildNumber'])
+PY
+)
+[[ $BUNDLE_VERSION =~ ^[0-9]{1,4}(\.[0-9]{1,2}){0,2}$ ]] || { echo 'Invalid shared build number.' >&2; exit 2; }
 MODE=${MACOS_SIGNING_MODE:-adhoc}
 case "$MODE" in
   adhoc) SIGN=(--force --sign -) ;;

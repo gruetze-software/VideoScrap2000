@@ -38,7 +38,7 @@ base64 -i "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" | pbcopy
 
 Run each command separately and save its secret before running the next command. Enter the P12 password directly as the password secret. This follows [GitHub's certificate setup guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
 
-3. Open [Build Mac App Store package](https://github.com/gruetze-software/VideoScrap2000/actions/workflows/mac-app-store.yml), select **Run workflow → main**, and leave **Require Store signing secrets and produce a Transporter PKG** enabled. Version 1.5.6 defaults to Store build **1.5.10**. If that build has already been uploaded, specify a new build number, such as **1.5.11**, in the optional override field.
+3. Open [Build Mac App Store package](https://github.com/gruetze-software/VideoScrap2000/actions/workflows/mac-app-store.yml), select **Run workflow → main**, and leave **Require Store signing secrets and produce a Transporter PKG** enabled. The build number comes from `VideoScrapBuildNumber` in the repository's `Directory.Build.props`, shared by Windows, Linux and macOS. It uses `YYMM.day.counter`, for example `2612.7.1` for the first source build on 7 December 2026. Increment the counter for a changed source revision on the same day. Rebuilding the same revision keeps the same number; uploading another build to Apple requires a new number committed with the source changes.
 4. After the workflow succeeds, download **Mac-App-Store-PKG-universal**, extract it, and upload **VideoScrap2000-1.5.6-universal-store.pkg** using Transporter. The artifact also includes a SHA-256 checksum. This creates the signed package; it does not upload it to Apple automatically.
 
 Release builds also create the signed PKG once all four secrets are configured. Until then, they continue to build only the Store input with an explicit warning. Partially configured secrets fail the Store job rather than silently omitting the package. Store PKGs and input ZIPs remain separate Actions artifacts and are excluded from public release downloads.
@@ -53,13 +53,12 @@ Confirm the exact application identity with **security find-identity -v -p codes
 
     export MAC_APP_STORE_APPLICATION_IDENTITY='Apple Distribution: YOUR NAME (TEAMID)'
     export MAC_APP_STORE_INSTALLER_IDENTITY='3rd Party Mac Developer Installer: YOUR NAME (TEAMID)'
-    export MAC_APP_STORE_BUILD_NUMBER='1.5.10'
     bash scripts/package-mac-app-store.sh \
       "$HOME/Downloads/VideoScrap2000-1.5.6-osx-universal-store-input.zip" \
       "$HOME/Downloads/VideoScrap2000_App_Store.provisionprofile" \
       "$HOME/Downloads/VideoScrap2000-1.5.6-universal-store.pkg"
 
-The release workflow also builds this Store input automatically. Version 1.5.6 uses Store build 1.5.10. It remains an Actions artifact, separate from the public downloads. The Store signing script checks the profile's bundle ID and expiry, embeds the profile, enables App Sandbox, signs native code and the app, and generates the signed .pkg. It preserves the helper entitlements, readable file permissions, certificate checks and quarantine removal required by the previous TestFlight fixes. Signing identities must have their private keys in your Mac's keychain.
+The release workflow also builds this Store input automatically, using the same build number as the other platforms. It remains an Actions artifact, separate from the public downloads. The Store signing script preserves the input's build number, checks the profile's bundle ID and expiry, embeds the profile, enables App Sandbox, signs native code and the app, and generates the signed .pkg. It preserves the helper entitlements, readable file permissions, certificate checks and quarantine removal required by the previous TestFlight fixes. Signing identities must have their private keys in your Mac's keychain.
 
 The Store variant enables outgoing network access and read/write access to folders chosen through the system picker. Security-scoped bookmarks preserve access to configured library folders after restart. GitHub update checks are hidden.
 
@@ -74,4 +73,4 @@ The Store variant enables outgoing network access and read/write access to folde
 
 Store signing, App Store validation and macOS sandbox behaviour still require testing with your new certificates. The existing DMG tests cover direct distribution. Keep the Store package for submission.
 
-For another upload of the same marketing version, increment CFBundleVersion before signing. Each upload needs a new build number. The script preserves the supplied ZIP's architecture. Start with Apple Silicon if that is your test Mac.
+For another upload of the same marketing version, increment `VideoScrapBuildNumber` in `Directory.Build.props` and rebuild the Store input from that source revision. Do not edit the number during signing: the app, Windows Store package and macOS bundle must identify the same source build. The marketing version, such as 1.5.6, remains separate. The build number is displayed in About and diagnostic log exports; portable packages include it in `build-info.json` and their manifests. Windows Store package identities use the shared number followed by `.0`, as required by the Store.

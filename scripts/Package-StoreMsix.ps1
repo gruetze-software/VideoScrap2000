@@ -23,9 +23,13 @@ $layoutRoot = New-Item -ItemType Directory -Path (Join-Path $repository 'artifac
 $layout = New-Item -ItemType Directory -Path (Join-Path $layoutRoot.FullName ([guid]::NewGuid().ToString('N')))
 try {
     Expand-Archive -LiteralPath $source.FullName -DestinationPath $layout.FullName
+    $build = Get-Content -LiteralPath (Join-Path $layout.FullName 'VideoScrap2000/build-info.json') -Raw | ConvertFrom-Json
+    if ($build.version -ne $version -or $build.buildNumber -notmatch '^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}$') {
+        throw 'Missing or invalid shared build metadata in Windows archive.'
+    }
     Copy-Item -LiteralPath (Join-Path $template 'Assets') -Destination $layout.FullName -Recurse
     [xml]$manifest = Get-Content -LiteralPath (Join-Path $template 'AppxManifest.xml') -Raw
-    $manifest.Package.Identity.Version = "$version.0"
+    $manifest.Package.Identity.Version = "$($build.buildNumber).0"
     $manifest.Package.Identity.ProcessorArchitecture = $architecture
     $manifest.Save((Join-Path $layout.FullName 'AppxManifest.xml'))
 

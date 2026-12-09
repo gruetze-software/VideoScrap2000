@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Shared by every platform built from this source revision: YYMM.day.counter. -->
+    <VideoScrapBuildNumber>2612.7.1</VideoScrapBuildNumber>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildNumber" Value="$(VideoScrapBuildNumber)" />
+  </ItemGroup>
+  <Target Name="ValidateVideoScrapBuildNumber" BeforeTargets="CoreCompile">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(VideoScrapBuildNumber)', '^[0-9]{2}(0[1-9]|1[0-2])\.([1-9]|[12][0-9]|3[01])\.([1-9]|[1-9][0-9])$'))"
+           Text="VideoScrapBuildNumber must use YYMM.day.counter (counter 1-99)." />
+  </Target>
+</Project>

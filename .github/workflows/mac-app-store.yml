@@ -6,10 +6,6 @@ on:
         description: Require Store signing secrets and produce a Transporter PKG
         type: boolean
         default: true
-      build_number:
-        description: Optional CFBundleVersion override for a new Store upload
-        type: string
-        default: ''
   workflow_call:
 permissions:
   contents: read
@@ -17,8 +13,6 @@ jobs:
   store-input:
     runs-on: macos-15
     timeout-minutes: 45
-    env:
-      MAC_APP_STORE_BUILD_NUMBER: ${{ inputs.build_number || '1.5.10' }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.1.0
@@ -66,8 +60,9 @@ jobs:
       - name: Verify Store version and single-file layout
         run: |
           python3 - <<'PY'
-          import os, pathlib, plistlib, zipfile, xml.etree.ElementTree as ET
+          import json, pathlib, plistlib, zipfile, xml.etree.ElementTree as ET
           version = ET.parse('MovieScrap2000/MovieScrap2000.csproj').findtext('./PropertyGroup/Version')
+          build = ET.parse('Directory.Build.props').findtext('./PropertyGroup/VideoScrapBuildNumber')
           archives = list(pathlib.Path('artifacts').rglob('*-store-input.zip'))
           assert len(archives) == 2, archives
           for path in archives:
@@ -75,7 +70,8 @@ jobs:
                   prefix = 'VideoScrap 2000.app/Contents/'
                   info = plistlib.loads(archive.read(prefix + 'Info.plist'))
                   assert info['CFBundleShortVersionString'] == version, info
-                  assert info['CFBundleVersion'] == os.environ['MAC_APP_STORE_BUILD_NUMBER'], info
+                  assert info['CFBundleVersion'] == build, info
+                  assert json.loads(archive.read(prefix + 'MacOS/build-info.json'))['buildNumber'] == build
                   assert prefix + 'MacOS/libAvaloniaNative.dylib' in archive.namelist()
                   assert prefix + 'MacOS/VideoScrap2000.dll' not in archive.namelist()
                   assert prefix + 'MacOS/VideoScrap2000.runtimeconfig.json' not in archive.namelist()

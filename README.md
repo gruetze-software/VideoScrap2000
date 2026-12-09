@@ -46,11 +46,11 @@ Awaiting approval. In the meantime, download a package from the [latest release]
 
 [Other Downloads](https://github.com/gruetze-software/VideoScrap2000/releases/latest#downloads)
 
-1. Download the package for your operating system and architecture from **GitHub Releases**. On Linux Mint, Ubuntu or Debian, install the **DEB** package. On macOS, open the signed and notarized **DMG** and drag the app into **Applications**. Extract the archives on other systems. Choose **self-contained** to include .NET 10, or **framework-dependent** if .NET 10 is already installed.
+1. Install the Windows app from the **Microsoft Store** or the Snap from the **Snap Store**. For other Linux packages and macOS, choose your operating system and architecture in **GitHub Releases**. On Linux Mint, Ubuntu or Debian, install the **DEB** package. On macOS, open the signed and notarized **DMG** and drag the app into **Applications**. For archives, choose **self-contained** to include .NET 10, or **framework-dependent** if .NET 10 is already installed.
 2. Open **Settings** and choose your movie and TV folders. Use one subfolder per movie or show; TV shows may contain season folders.
 3. Select **Scan library**, find metadata, review the results and choose **Save changes**.
 
-Works with local folders and mounted NAS shares. Windows, Linux and macOS packages are available for x64 and ARM64.
+Works with local folders and mounted NAS shares. GitHub Releases offers Linux and macOS packages for x64 and ARM64.
 
 Want to explore first? Open **Settings → Demo mode → Open demo mode** for a separate fictional collection. [Demo details](docs/demo-assets.md).
 
@@ -62,7 +62,7 @@ Metadata and artwork are saved locally as movie NFOs, `tvshow.nfo`, episode NFOs
 
 ## Metadata and artwork sources
 
-[<img src="docs/tmdb.svg" alt="TMDB" width="104" />](https://www.themoviedb.org/) &nbsp; [<img src="docs/fanart-tv.svg" alt="Fanart.tv artwork" width="128" height="28" />](https://fanart.tv/)
+[<img src="branding/providers/tmdb.svg" alt="TMDB" width="104" />](https://www.themoviedb.org/) &nbsp; [<img src="branding/providers/fanart-tv.svg" alt="Fanart.tv artwork" width="128" height="28" />](https://fanart.tv/)
 
 [TMDB](https://www.themoviedb.org/) provides metadata and artwork, [Fanart.tv](https://fanart.tv/) adds artwork, and [TVmaze](https://www.tvmaze.com/) supplies fallback episode images ([CC BY-SA](https://www.tvmaze.com/api#licensing)). Release builds include the Fanart.tv project key.
 
