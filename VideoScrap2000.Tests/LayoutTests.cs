@@ -134,7 +134,7 @@ public class LayoutTests
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
     }
     [AvaloniaFact]
-    public void SettingsPreviewRestoresLanguageAndThemeOnClose()
+    public async Task SettingsPreviewRestoresLanguageAndThemeOnClose()
     {
         var application = Application.Current!;
         var originalTheme = application.RequestedThemeVariant;
@@ -154,6 +154,7 @@ public class LayoutTests
             draft.ArtworkOptimizationProfile = 1;
             draft.ThemeIndex = 1;
             draft.LanguageIndex = 2;
+            await Avalonia.Threading.Dispatcher.Yield(Avalonia.Threading.DispatcherPriority.SystemIdle);
             window.UpdateLayout();
             Assert.Equal(ThemeVariant.Light, application.RequestedThemeVariant);
             Assert.True(VideoScrap2000.Localization.Locale.IsEnglish);

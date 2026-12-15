@@ -2,7 +2,7 @@
         Title="{DynamicResource L1DA77F05579C}" Icon="/Assets/videoscrap-2000.png" Background="{DynamicResource AboutBackground}" Width="640" Height="660" CanResize="False" WindowStartupLocation="CenterOwner">
   <Grid RowDefinitions="*,Auto" Margin="28,20">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="8" Margin="0,0,0,4">
+      <StackPanel Spacing="8" Margin="16,0,16,4">
         <Image Source="/Assets/videoscrap-2000.png" RenderOptions.BitmapInterpolationMode="HighQuality" Width="80" Height="80" HorizontalAlignment="Center"/>
         <TextBlock Text="VideoScrap 2000" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
         <TextBlock x:Name="VersionText" Classes="secondary" HorizontalAlignment="Center"/>

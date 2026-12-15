@@ -29,6 +29,9 @@
     <AvaloniaResource Include="Assets/**" Exclude="Assets/*.ico" />
     <EmbeddedResource Include="Localization/en.json" LogicalName="VideoScrap2000.Localization.en.json" />
     <EmbeddedResource Include="Localization/hu.json" LogicalName="VideoScrap2000.Localization.hu.json" />
+    <EmbeddedResource Include="Localization/es.json" LogicalName="VideoScrap2000.Localization.es.json" />
+    <EmbeddedResource Include="Localization/fr.json" LogicalName="VideoScrap2000.Localization.fr.json" />
+    <EmbeddedResource Include="Localization/pl.json" LogicalName="VideoScrap2000.Localization.pl.json" />
     <ProjectReference Include="../VideoScrap2000.Core/VideoScrap2000.Core.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.4" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.4" Condition="'$(RuntimeIdentifier)' == ''" />

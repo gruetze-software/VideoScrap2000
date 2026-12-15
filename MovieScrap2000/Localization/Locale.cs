@@ -12,7 +12,14 @@ namespace VideoScrap2000.Localization;
 public static class Locale
 {
     private static readonly Dictionary<string, string> English = ReadTranslations("en");
-    private static readonly Dictionary<string, string> Hungarian = ReadTranslations("hu");
+    private static readonly Dictionary<string, Dictionary<string, string>> Translations = new()
+    {
+        ["en"] = English,
+        ["hu"] = ReadTranslations("hu"),
+        ["es"] = ReadTranslations("es"),
+        ["fr"] = ReadTranslations("fr"),
+        ["pl"] = ReadTranslations("pl")
+    };
     private static readonly Dictionary<string, string> OriginalKeys = CreateOriginalKeys();
     private static readonly List<(Regex Pattern, string Key)> Patterns = CreatePatterns();
     public static string Language { get; private set; } = LanguagePreferences.ClientLanguage;
@@ -47,13 +54,14 @@ public static class Locale
     private static string TranslateKey(string key) => Language switch
     {
         "de" => key,
-        "hu" when Hungarian.TryGetValue(key, out var translated) && !string.IsNullOrWhiteSpace(translated) => translated,
+        _ when Translations.TryGetValue(Language, out var translations) &&
+            translations.TryGetValue(key, out var translated) && !string.IsNullOrWhiteSpace(translated) => translated,
         _ => English.GetValueOrDefault(key, key)
     };
     private static Dictionary<string, string> CreateOriginalKeys()
     {
         var result = English.Keys.ToDictionary(key => key, key => key);
-        foreach (var pair in English.Concat(Hungarian)) result.TryAdd(pair.Value, pair.Key);
+        foreach (var pair in Translations.Values.SelectMany(translations => translations)) result.TryAdd(pair.Value, pair.Key);
         return result;
     }
     private static List<(Regex, string)> CreatePatterns()
@@ -61,7 +69,7 @@ public static class Locale
         var result = new List<(Regex, string)>();
         foreach (var pair in English.Where(p => Regex.IsMatch(p.Key, @"\{\d+\}")))
         {
-            foreach (var template in new[] { pair.Key, pair.Value, Hungarian.GetValueOrDefault(pair.Key, pair.Value) }.Distinct())
+            foreach (var template in Translations.Values.Select(translations => translations.GetValueOrDefault(pair.Key, pair.Value)).Prepend(pair.Key).Distinct())
                 result.Add((Pattern(template), pair.Key));
         }
         return result;

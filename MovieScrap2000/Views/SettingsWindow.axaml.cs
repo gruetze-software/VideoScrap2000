@@ -1,6 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using MovieScrap2000;
 using VideoScrap2000.ViewModels;
 namespace VideoScrap2000.Views;
@@ -11,6 +13,7 @@ public partial class SettingsWindow : Window
     private readonly SettingsViewModel draft;
     private bool saved;
     private bool saving;
+    private bool previewingLanguage;
     public bool SwitchDemoRequested { get; private set; }
     public SettingsWindow() : this(null) { }
     public SettingsWindow(MainViewModel? main)
@@ -32,15 +35,12 @@ public partial class SettingsWindow : Window
             draft.SelectedMovieFolder = draft.MovieFolders.FirstOrDefault();
             var originalTheme = main.ThemeIndex;
             var originalLanguage = main.LanguageIndex;
-            draft.PropertyChanged += (_, e) =>
+            draft.PropertyChanged += async (_, e) =>
             {
                 if (e.PropertyName == nameof(SettingsViewModel.ThemeIndex) && draft.ThemeIndex >= 0)
                     MainWindow.ApplyTheme(MainViewModel.ThemeFromIndex(draft.ThemeIndex));
-                if (e.PropertyName == nameof(SettingsViewModel.LanguageIndex) && draft.LanguageIndex >= 0)
-                {
-                    main.ApplyInterfaceLanguage(LanguagePreferences.FromIndex(draft.LanguageIndex));
-                    draft.RefreshLanguage();
-                }
+                if (e.PropertyName == nameof(SettingsViewModel.LanguageIndex) && draft.LanguageIndex >= 0 && !previewingLanguage)
+                    await PreviewLanguageAsync(main);
             };
             Closed += (_, _) =>
             {
@@ -50,6 +50,29 @@ public partial class SettingsWindow : Window
             };
         }
     }
+
+    private async Task PreviewLanguageAsync(MainViewModel main)
+    {
+        var previousCursor = Cursor;
+        using var waitCursor = new Cursor(StandardCursorType.Wait);
+        previewingLanguage = true;
+        try
+        {
+            Cursor = waitCursor;
+            // Let the window process the cursor change before updating its resources.
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (!IsVisible || draft.LanguageIndex < 0) return;
+
+            main.ApplyInterfaceLanguage(LanguagePreferences.FromIndex(draft.LanguageIndex));
+            draft.RefreshLanguage();
+        }
+        finally
+        {
+            Cursor = previousCursor;
+            previewingLanguage = false;
+        }
+    }
+
     private async Task ChooseAsync(bool series)
     {
         if (draft.IsSelectingFolder) return;

@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Microsoft.Data.Sqlite;
 using MovieScrap2000;
 using MovieScrap2000.TMDbScraper;
+using VideoScrap2000.Localization;
 using VideoScrap2000.ViewModels;
 using VideoScrap2000.Views;
 using Xunit;
@@ -190,21 +191,33 @@ public sealed class MovieScrapeLanguageTests
             await model.ArtworkLoadingTask;
             Assert.Null(XDocument.Load(nfo).Root!.Element("videoscrap2000-scrape-language"));
             var window = new MainWindow(model, initialize: false) { Width = 920 };
+            var previousLanguage = Locale.Language;
             try
             {
                 window.Show();
                 window.UpdateLayout();
                 var label = window.FindControl<TextBlock>("MovieLanguageInfo")!;
                 Assert.Equal(model.MovieLanguageLabel, label.Text);
-                model.SetMovieScrapeLanguage("sv");
-                window.UpdateLayout();
-                Assert.Contains("sv-SE", label.Text);
-                Assert.True(label.Bounds.Width <= 180);
+                model.SetMovieScrapeLanguage("de");
                 var artifacts = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../artifacts/movie-search-language"));
                 Directory.CreateDirectory(artifacts);
-                using var frame = window.CaptureRenderedFrame();
-                Assert.NotNull(frame);
-                frame.Save(Path.Combine(artifacts, "movie-language.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                foreach (var (language, expected, imageName) in new[]
+                {
+                    ("fr", "Langue de recherche: Deutsch (de-DE)", "movie-language.png"),
+                    ("pl", "Język wyszukiwania: Deutsch (de-DE)", "movie-language-pl.png")
+                })
+                {
+                    model.ApplyInterfaceLanguage(language);
+                    window.UpdateLayout();
+                    Assert.Equal(expected, label.Text);
+                    Assert.All(label.TextLayout.TextLines, line => Assert.False(line.HasCollapsed));
+                    Assert.True(label.TextLayout.Height <= label.Bounds.Height);
+                    using var frame = window.CaptureRenderedFrame();
+                    Assert.NotNull(frame);
+                    frame.Save(Path.Combine(artifacts, imageName), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                }
+                model.ApplyInterfaceLanguage(previousLanguage);
+                model.SetMovieScrapeLanguage("sv");
                 model.Title = "Stored localized title";
                 window.GetVisualDescendants().OfType<Button>().Single(button => button.Content?.ToString() == VideoScrap2000.Localization.Locale.T("Metadaten suchen"))
                     .RaiseEvent(new(Button.ClickEvent));
@@ -220,7 +233,7 @@ public sealed class MovieScrapeLanguageTests
                 searchFrame.Save(Path.Combine(artifacts, "search-existing.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
                 search.Close();
             }
-            finally { window.Close(); }
+            finally { window.Close(); model.ApplyInterfaceLanguage(previousLanguage); }
         }
         finally { SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
     }

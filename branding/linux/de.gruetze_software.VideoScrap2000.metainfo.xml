@@ -68,6 +68,12 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.5.7" type="stable" date="2026-12-15">
+      <description>
+        <p>Adds Spanish, French and Polish, episode file renaming with a preview, and improvements to library sorting and TV artwork.</p>
+        <p xml:lang="de">Ergänzt Spanisch, Französisch und Polnisch, das Umbenennen von Episodendateien mit Vorschau sowie Verbesserungen an der Sortierung und an Seriengrafiken.</p>
+      </description>
+    </release>
     <release version="1.5.6" type="stable" date="2026-12-06">
       <description><p>Add per-source Kodi naming modes, background file checks with progress, faster cast portrait saves and exportable diagnostic logs.</p></description>
     </release>
