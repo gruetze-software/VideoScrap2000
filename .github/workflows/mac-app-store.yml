@@ -71,7 +71,8 @@ jobs:
                   info = plistlib.loads(archive.read(prefix + 'Info.plist'))
                   assert info['CFBundleShortVersionString'] == version, info
                   assert info['CFBundleVersion'] == build, info
-                  assert json.loads(archive.read(prefix + 'MacOS/build-info.json'))['buildNumber'] == build
+                  assert json.loads(archive.read(prefix + 'Resources/build-info.json'))['buildNumber'] == build
+                  assert prefix + 'MacOS/build-info.json' not in archive.namelist()
                   assert prefix + 'MacOS/libAvaloniaNative.dylib' in archive.namelist()
                   assert prefix + 'MacOS/VideoScrap2000.dll' not in archive.namelist()
                   assert prefix + 'MacOS/VideoScrap2000.runtimeconfig.json' not in archive.namelist()

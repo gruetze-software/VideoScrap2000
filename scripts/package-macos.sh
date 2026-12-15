@@ -32,7 +32,7 @@ trap 'rm -rf -- "$WORK"' EXIT
 APP="$WORK/VideoScrap 2000.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 ditto "$PUBLISH" "$APP/Contents/MacOS"
-for item in LICENSE THIRD-PARTY-NOTICES.md licenses; do
+for item in LICENSE THIRD-PARTY-NOTICES.md licenses build-info.json; do
   mv "$APP/Contents/MacOS/$item" "$APP/Contents/Resources/$item"
 done
 ICONSET="$WORK/videoscrap.iconset"
