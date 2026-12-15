@@ -131,7 +131,11 @@ public partial class SeriesViewModel
 
     private CancellationTokenSource? actorPreviewLoading;
     internal Task ActorPortraitLoadingTask { get; private set; } = Task.CompletedTask;
-    internal void CancelActorPreview() => actorPreviewLoading?.Cancel();
+    internal void CancelPreviews()
+    {
+        actorPreviewLoading?.Cancel();
+        episodePictureLoading?.Cancel();
+    }
 
     public void RefreshActorPreview()
     {
@@ -157,21 +161,30 @@ public partial class SeriesViewModel
         actorPreviewLoading = cts;
         try
         {
-            var bytes = actor.ThumbData;
-            if (bytes is not { Length: > 0 })
+            var cached = actor.ThumbData;
+            var profile = ActorPortraitProfile;
+            var pending = actor.HasPendingPortrait;
+            var original = actor.PortraitOriginalData;
+            var checkSource = ActorPortraitImages.CheckSource(actor, profile);
+            var portrait = await Task.Run(async () =>
             {
-                var local = !Uri.IsWellFormedUriString(path, UriKind.Absolute) || Path.IsPathRooted(path) && !path.StartsWith("http", StringComparison.OrdinalIgnoreCase);
-                var file = local && File.Exists(path) ? path : File.Exists(fallback) ? fallback : null;
-                if (file is not null) bytes = await File.ReadAllBytesAsync(file, cts.Token);
-            }
-            var portrait = await ActorPortraitImages.ReadAsync(actor.HasPendingPortrait ? "" : path,
-                ActorPortraitProfile == ArtworkProfile.Original ? actor.PortraitOriginalData ?? bytes : bytes,
-                ActorPortraitProfile, ActorPortraitImages.CheckSource(actor, ActorPortraitProfile), cts.Token);
-            bytes = portrait?.Bytes;
+                using var timing = new TraceTiming($"[Series] Read actor preview: {path}");
+                var bytes = cached;
+                if (bytes is not { Length: > 0 })
+                {
+                    var local = !Uri.IsWellFormedUriString(path, UriKind.Absolute) || Path.IsPathRooted(path) && !path.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+                    var file = local && File.Exists(path) ? path : File.Exists(fallback) ? fallback : null;
+                    if (file is not null) bytes = await File.ReadAllBytesAsync(file, cts.Token);
+                }
+                return await ActorPortraitImages.ReadAsync(pending ? "" : path,
+                    profile == ArtworkProfile.Original ? original ?? bytes : bytes, profile, checkSource, cts.Token);
+            }, cts.Token);
+            var bytes = portrait?.Bytes;
             cts.Token.ThrowIfCancellationRequested();
-            if (!ReferenceEquals(actor, SelectedActor) || !ReferenceEquals(show, SelectedShow)) return;
+            if (!ReferenceEquals(actor, SelectedActor) || !ReferenceEquals(show, SelectedShow)
+                || !ReferenceEquals(actorPreviewLoading, cts)) return;
             actor.PortraitSourceChecked = bytes is { Length: > 0 };
-            actor.PortraitProfile = ActorPortraitProfile;
+            actor.PortraitProfile = profile;
             if (actor.HasPendingPortrait) actor.PortraitPreviewData = bytes;
             else
             {

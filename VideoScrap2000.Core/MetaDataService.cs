@@ -130,7 +130,7 @@ public class MetadataService : IDisposable
 		// 2. Erstellung der vollständigen SQL-Abfrage
 		// ----------------------------------------------------
 		var query = $@"SELECT M.Id, M.Title, M.Year, M.Rating, M.Runtime, M.FolderPath, M.Plot, M.VideoFilePath, ";
-		query += "GROUP_CONCAT(G.Name, ', ') AS GenresString, M.ScrapStatus, M.DateAdded FROM Movie M LEFT JOIN MovieGenre MG ON M.Id = MG.MovieId ";
+		query += "GROUP_CONCAT(G.Name, ', ') AS GenresString, M.ScrapStatus, M.NfoCreatedAtUtc FROM Movie M LEFT JOIN MovieGenre MG ON M.Id = MG.MovieId ";
 		query += $"LEFT JOIN Genre G ON MG.GenreId = G.Id {whereClause} GROUP BY ";
 		query += "M.Id, M.Title, M.Year, M.Rating, M.Runtime, M.FolderPath, M.Plot, M.VideoFilePath ORDER BY M.Title ASC;";
 
@@ -184,6 +184,22 @@ public class MetadataService : IDisposable
 
 		return movies;
 	}
+
+    public async Task CacheMovieFileFactsAsync(int movieId, string folderPath, MovieFileFacts facts, CancellationToken token)
+    {
+        // An unavailable share must not erase the last known capture date.
+        if (!facts.IsAvailable) return;
+        token.ThrowIfCancellationRequested();
+        await _dbManager.ExecuteAsync(async connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE Movie SET NfoCreatedAtUtc=@created WHERE Id=@id AND FolderPath=@folder AND NfoCreatedAtUtc IS NOT @created;";
+            command.Parameters.AddWithValue("@id", movieId);
+            command.Parameters.AddWithValue("@folder", folderPath);
+            command.Parameters.AddWithValue("@created", (object?)facts.NfoCreatedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? DBNull.Value);
+            await command.ExecuteNonQueryAsync(token);
+        });
+    }
 
 	/// <summary>
 	/// Repairs a missing movie path only when its folder contains a single replacement video.
@@ -1777,8 +1793,9 @@ public class MovieViewModel : System.ComponentModel.INotifyPropertyChanged
     public bool MissingMetadata => FileFacts is null ? IsPlaceholder : FileFacts is { IsAvailable: true, HasMetadata: false };
     public bool IsFolderUnavailable => FileFacts is { IsAvailable: false };
     public string FileDateText => FileFacts?.Modified?.ToString("dd.MM.yyyy HH:mm") ?? "–";
-    public DateTime? CachedMetadataCapturedAtUtc { get; init; }
-    public DateTime? MetadataCapturedAtUtc => FileFacts is null ? CachedMetadataCapturedAtUtc : FileFacts.NfoCreatedAtUtc;
+    private DateTime? cachedMetadataCapturedAtUtc;
+    public DateTime? CachedMetadataCapturedAtUtc { get => cachedMetadataCapturedAtUtc; init => cachedMetadataCapturedAtUtc = value; }
+    public DateTime? MetadataCapturedAtUtc => cachedMetadataCapturedAtUtc;
     public string MetadataCapturedDateText => MetadataCapturedAtUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "–";
     public bool IsPlaceholder { get; set; }
     public string VersionLabel { get; set; } = "";
@@ -1788,6 +1805,7 @@ public class MovieViewModel : System.ComponentModel.INotifyPropertyChanged
     public void UpdateFileFacts(MovieFileFacts? facts)
     {
         FileFacts = facts;
+        if (facts is { IsAvailable: true }) cachedMetadataCapturedAtUtc = facts.NfoCreatedAtUtc;
         foreach (var property in new[] { nameof(FileFacts), nameof(MissingMetadata), nameof(IsFolderUnavailable), nameof(FileDateText), nameof(MetadataCapturedAtUtc), nameof(MetadataCapturedDateText), nameof(MetadataStatus), nameof(HasMetadataStatus) })
             PropertyChanged?.Invoke(this, new(property));
     }

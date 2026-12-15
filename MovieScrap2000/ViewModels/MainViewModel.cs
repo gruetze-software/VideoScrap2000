@@ -26,6 +26,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Task.FromResult<IReadOnlyList<(string Type, string Path)>>([]);
     internal Task TechnicalDetailsLoadingTask { get; private set; } = Task.CompletedTask;
     private CancellationTokenSource? factsLoading;
+    private TaskCompletionSource? fileChecksResume;
     internal Task FileFactsLoadingTask { get; private set; } = Task.CompletedTask;
     private const string PlaceholderPlotText = "Metadaten müssen noch durch Scraping geladen werden.";
     public string PlotPlaceholder => SelectedMovie is { } movie &&
@@ -35,7 +36,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool isCheckingFiles;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FileCheckInfo))] private int fileCheckCompleted;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(FileCheckInfo))] private int fileCheckTotal;
-    public string FileCheckInfo => string.Format(Locale.T("Dateistatus wird im Hintergrund geprüft: {0} von {1} Einträgen"), FileCheckCompleted, FileCheckTotal);
+    public string FileCheckInfo => string.Format(Locale.T(IsBusy
+        ? "Hintergrundprüfung pausiert: {0} von {1} Einträgen"
+        : "Dateistatus wird im Hintergrund geprüft: {0} von {1} Einträgen"), FileCheckCompleted, FileCheckTotal);
     public LibraryCollection<MovieViewModel> Movies { get; } = [];
     public SeriesViewModel Series { get; }
     public ObservableCollection<ArtworkViewModel> Artwork { get; } = [];
@@ -328,8 +331,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             await Parallel.ForEachAsync(moviesToCheck, new ParallelOptions { CancellationToken = cts.Token, MaxDegreeOfParallelism = reorder ? 4 : 2 }, async (movie, token) =>
             {
+                if (!reorder) await WaitForBackgroundFileChecksAsync(token);
                 using var itemTiming = new TraceTiming($"[File check] Movie {movie.Id}: {movie.FolderPath}");
-                var facts = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
+                var facts = await ReadAndCacheFileFactsAsync(movie, token);
                 token.ThrowIfCancellationRequested();
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -340,7 +344,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     }
                 });
             });
-            if (reorder && !cts.IsCancellationRequested && ReferenceEquals(snapshot, allMovies)) Filter();
+            // Reconcile capture-date ordering once after the batch, never per background update.
+            if ((reorder || MovieSortIndex == 0) && !cts.IsCancellationRequested && ReferenceEquals(snapshot, allMovies)) Filter();
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -360,6 +365,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
         }
     }
+    private Task<MovieFileFacts> ReadAndCacheFileFactsAsync(MovieViewModel movie, CancellationToken token) => Task.Run(async () =>
+    {
+        var facts = MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath);
+        if (facts.IsAvailable && facts.NfoCreatedAtUtc != movie.CachedMetadataCapturedAtUtc)
+            await metadata.CacheMovieFileFactsAsync(movie.Id, movie.FolderPath, facts, token);
+        return facts;
+    }, token);
+
     internal async Task RemoveUnconfiguredCachedMoviesAsync()
     {
         if (IsDemo) return;
@@ -375,8 +388,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 }
         });
     }
+    internal async Task WaitForBackgroundFileChecksAsync(CancellationToken token)
+    {
+        while (Volatile.Read(ref fileChecksResume) is { } resume)
+            await resume.Task.WaitAsync(token).ConfigureAwait(false);
+    }
     partial void OnIsBusyChanged(bool value)
     {
+        if (value) Volatile.Write(ref fileChecksResume, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        else Interlocked.Exchange(ref fileChecksResume, null)?.TrySetResult();
+        if (IsCheckingFiles) System.Diagnostics.Trace.WriteLine(value
+            ? "[Library] Background file checks paused for active operation; in-flight checks may finish."
+            : "[Library] Background file checks resumed.");
+        OnPropertyChanged(nameof(FileCheckInfo));
         OnPropertyChanged(nameof(CanEdit));
         ScanCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
@@ -479,12 +503,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // Read file facts in parallel, but publish them on the caller's (UI) thread:
             // PropertyChanged from worker threads can break Avalonia bindings.
             var factsByIndex = new MovieFileFacts[loadedMovies.Count];
-            await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, (index, _) =>
+            await Parallel.ForAsync(0, loadedMovies.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, async (index, token) =>
             {
                 var movie = loadedMovies[index];
                 // Parallel.ForAsync already runs this body on worker threads; an extra Task.Run
                 // would only add a redundant thread hop for the blocking file read.
                 factsByIndex[index] = MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath);
+                if (factsByIndex[index].IsAvailable && factsByIndex[index].NfoCreatedAtUtc != movie.CachedMetadataCapturedAtUtc)
+                    await metadata.CacheMovieFileFactsAsync(movie.Id, movie.FolderPath, factsByIndex[index], token);
                 if (reportProgress)
                 {
                     lock (progressLock)
@@ -498,7 +524,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                         });
                     }
                 }
-                return ValueTask.CompletedTask;
             });
             cancellationToken.ThrowIfCancellationRequested();
             void PublishFileFacts()
@@ -552,7 +577,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 await ReconcileVideoPathAsync(movie, token);
             using (new TraceTiming("[Selection] Check movie folder"))
             {
-                var facts = await Task.Run(() => MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath), token);
+                var facts = await ReadAndCacheFileFactsAsync(movie, token);
                 if (version != selectionVersion) return;
                 movie.UpdateFileFacts(facts);
             }
@@ -654,7 +679,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
             var refreshed = (await metadata.LoadMoviesAsync([movie.Id])).SingleOrDefault();
             if (refreshed is null) return;
-            var facts = await Task.Run(() => MovieFileFacts.Read(refreshed.FolderPath, refreshed.VideoFilePath), token);
+            var facts = await ReadAndCacheFileFactsAsync(refreshed, token);
             token.ThrowIfCancellationRequested();
             refreshed.UpdateFileFacts(facts);
             refreshed.VersionLabel = movie.VersionLabel;
@@ -783,7 +808,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var updated = await Task.Run(async () =>
         {
             var movie = (await metadata.LoadMoviesAsync([id])).Single();
-            movie.UpdateFileFacts(MovieFileFacts.Read(movie.FolderPath, movie.VideoFilePath));
+            movie.UpdateFileFacts(await ReadAndCacheFileFactsAsync(movie, CancellationToken.None));
             return movie;
         });
 
@@ -882,7 +907,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
     public void Dispose()
     {
-        Series.CancelActorPreview();
+        Series.CancelPreviews();
         operation?.Cancel();
         imageLoading?.Cancel(); selectionVersion++;
         factsLoading?.Cancel();

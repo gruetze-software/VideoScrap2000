@@ -623,10 +623,11 @@ public sealed class SeriesShowRow(SeriesShow show) : ObservableObject
     }
 }
 
-public sealed class SeriesEpisodeRow(SeriesEpisode episode)
+public sealed class SeriesEpisodeRow(SeriesEpisode episode) : ObservableObject
 {
     internal SeriesPicture? PendingPicture { get; set; }
-    public SeriesEpisode Episode { get; } = episode;
+    private SeriesEpisode currentEpisode = episode;
+    public SeriesEpisode Episode { get => currentEpisode; internal set => SetProperty(ref currentEpisode, value); }
     public SeriesNfoEditor Editor { get; } = new(episode.Metadata, episode.HasNfo);
     public string Title => Editor.Title;
 }

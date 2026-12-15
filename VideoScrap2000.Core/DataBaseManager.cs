@@ -11,7 +11,7 @@ namespace MovieScrap2000
     private readonly string _databasePath;
     private readonly string _connectionString;
     private static readonly SemaphoreSlim AsyncDbLock = new SemaphoreSlim(1, 1);
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     // Konstruktor: Definiert den Pfad und den Connection String
     public DatabaseManager(string dbFileName = "MovieScrap2000_Cache.sqlite")
@@ -35,7 +35,21 @@ namespace MovieScrap2000
           command.CommandText = creationSql;
           await command.ExecuteNonQueryAsync();
         }
+        using (var command = connection.CreateCommand())
+        {
+          command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Movie') WHERE name='NfoCreatedAtUtc';";
+          if (Convert.ToInt64(await command.ExecuteScalarAsync()) == 0)
+          {
+            command.CommandText = "ALTER TABLE Movie ADD COLUMN NfoCreatedAtUtc TEXT;";
+            await command.ExecuteNonQueryAsync();
+          }
+        }
         await MigrateMovieIdentityAsync(connection);
+        using (var command = connection.CreateCommand())
+        {
+          command.CommandText = $"PRAGMA user_version={SchemaVersion};";
+          await command.ExecuteNonQueryAsync();
+        }
       });
       Trace.WriteLine($"[Database] Cache ready; schema {SchemaVersion}.");
     }
@@ -251,7 +265,8 @@ CREATE TABLE IF NOT EXISTS Movie (
     NfoModified INTEGER,
     DateAdded TEXT NOT NULL,
     DateModified TEXT NOT NULL,
-    JsonMetadata TEXT
+    JsonMetadata TEXT,
+    NfoCreatedAtUtc TEXT
 );
 
 CREATE TABLE IF NOT EXISTS TvShow (

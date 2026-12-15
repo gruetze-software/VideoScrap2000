@@ -8,6 +8,104 @@ namespace VideoScrap2000.Tests;
 public class MovieSortingTests
 {
     [AvaloniaFact]
+    public async Task CaptureDatesAreCachedAndUsedAtNextStartupEvenWhenSourcesAreOffline()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "VideoScrap2000-sorting-" + Guid.NewGuid().ToString("N"))).FullName;
+        var database = new DatabaseManager(Path.Combine(root, "cache.sqlite"));
+        var token = TestContext.Current.CancellationToken;
+        try
+        {
+            await database.InitializeDatabaseAsync();
+            using var metadata = new MetadataService(database);
+            var dates = new Dictionary<string, DateTime>
+            {
+                ["A older film"] = new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                ["AWAKEN"] = new(2026, 12, 4, 8, 34, 0, DateTimeKind.Utc),
+                ["Oldboy"] = new(2022, 2, 6, 19, 28, 0, DateTimeKind.Utc)
+            };
+            foreach (var (title, date) in dates)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(root, title)).FullName;
+                var video = Path.Combine(folder, "Film.mkv");
+                File.WriteAllBytes(video, [0]);
+                var nfo = new System.Xml.Linq.XElement("movie",
+                    new System.Xml.Linq.XAttribute(MovieFileFacts.CreationAttribute, date.ToString("O")),
+                    new System.Xml.Linq.XElement("title", title));
+                File.WriteAllText(Path.ChangeExtension(video, ".nfo"), nfo.ToString());
+                await metadata.SaveMovieAsync(new Movie { Title = title }, folder, video, false, token, writeFiles: false);
+            }
+            async Task<string> ImportDate() => await database.ExecuteAsync(async connection =>
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT DateAdded FROM Movie WHERE Title='Oldboy';";
+                return (string)(await command.ExecuteScalarAsync(token))!;
+            });
+            var importDate = await ImportDate();
+            Assert.All(await metadata.LoadMoviesAsync(), movie => Assert.Null(movie.MetadataCapturedAtUtc));
+            using (var first = new MainViewModel(database, new AppSettings()))
+            {
+                await first.InitializeAsync();
+                await first.ArtworkLoadingTask;
+                await first.TechnicalDetailsLoadingTask;
+                var selected = first.SelectedMovie;
+                first.Title = "Unsaved edit";
+                first.StartBackgroundFileChecks();
+                await first.FileFactsLoadingTask;
+                Assert.Equal(new[] { "AWAKEN", "Oldboy", "A older film" }, first.Movies.Select(movie => movie.Title));
+                Assert.Same(selected, first.SelectedMovie);
+                Assert.Equal("Unsaved edit", first.Title);
+                foreach (var movie in first.Movies) Assert.Equal(dates[movie.Title], movie.MetadataCapturedAtUtc);
+            }
+            Assert.Equal(importDate, await ImportDate());
+            foreach (var movie in await metadata.LoadMoviesAsync())
+                Assert.Equal(dates[movie.Title], movie.CachedMetadataCapturedAtUtc);
+            await database.ExecuteAsync(async connection =>
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "UPDATE Movie SET FolderPath=@folder WHERE Title=@title;";
+                foreach (var title in dates.Keys)
+                {
+                    command.Parameters.Clear();
+                    command.Parameters.AddWithValue("@folder", Path.Combine(root, "Offline", title));
+                    command.Parameters.AddWithValue("@title", title);
+                    await command.ExecuteNonQueryAsync(token);
+                }
+            });
+            using var second = new MainViewModel(database, new AppSettings());
+            await second.InitializeAsync();
+            Assert.Equal(new[] { "AWAKEN", "Oldboy", "A older film" }, second.Movies.Select(movie => movie.Title));
+            await second.ArtworkLoadingTask;
+            await second.TechnicalDetailsLoadingTask;
+            second.StartBackgroundFileChecks();
+            await second.FileFactsLoadingTask;
+            foreach (var movie in second.Movies)
+            {
+                Assert.Equal(dates[movie.Title], movie.MetadataCapturedAtUtc);
+                Assert.Equal(dates[movie.Title].ToLocalTime().ToString("dd.MM.yyyy HH:mm"), movie.MetadataCapturedDateText);
+                Assert.True(movie.IsFolderUnavailable);
+            }
+            foreach (var movie in await metadata.LoadMoviesAsync())
+                Assert.Equal(dates[movie.Title], movie.MetadataCapturedAtUtc);
+            var oldboyFolder = Path.Combine(root, "Oldboy");
+            await database.ExecuteAsync(async connection =>
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = "UPDATE Movie SET FolderPath=@folder WHERE Title='Oldboy';";
+                command.Parameters.AddWithValue("@folder", oldboyFolder);
+                await command.ExecuteNonQueryAsync(token);
+            });
+            File.Delete(Path.Combine(oldboyFolder, "Film.nfo"));
+            await second.ReloadAsync();
+            await second.ArtworkLoadingTask;
+            await second.TechnicalDetailsLoadingTask;
+            Assert.Null(second.Movies.Single(movie => movie.Title == "Oldboy").MetadataCapturedAtUtc);
+            Assert.Null((await metadata.LoadMoviesAsync()).Single(movie => movie.Title == "Oldboy").MetadataCapturedAtUtc);
+            Assert.Equal(importDate, await ImportDate());
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+
+    [AvaloniaFact]
     public void ClearingFilterRestoresLargeLibraryWithOneNotificationAndKeepsSelection()
     {
         using var model = new MainViewModel(settings: new AppSettings());

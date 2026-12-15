@@ -49,6 +49,42 @@ public partial class SeriesView : UserControl
         if (sender is not ContextMenu menu || menu.Items[0] is not MenuItem item) return;
         item.Header = Locale.T("Neu einlesen");
         item.IsEnabled = DataContext is SeriesViewModel { CanRescan: true };
+        if (item.DataContext is SeriesShowRow) return;
+        if (menu.Items.Count == 1)
+        {
+            var rename = new MenuItem();
+            rename.Click += RenameSeason;
+            menu.Items.Add(rename);
+        }
+        if (menu.Items[1] is MenuItem renameItem)
+        {
+            renameItem.Header = Locale.T("Episodendateien umbenennen …");
+            renameItem.IsEnabled = DataContext is SeriesViewModel { CanRescan: true, SelectedShow: not null };
+        }
+    }
+    private void PrepareEpisodeRow(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is not ListBoxItem { DataContext: SeriesEpisodeRow episode } row) return;
+        var rename = new MenuItem { DataContext = episode };
+        rename.Click += async (_, _) => await RenameEpisodesAsync(episode);
+        var menu = new ContextMenu { Items = { rename } };
+        menu.Opening += (_, _) =>
+        {
+            rename.Header = Locale.T("Episodendateien umbenennen …");
+            rename.IsEnabled = DataContext is SeriesViewModel { CanRescan: true };
+        };
+        row.ContextMenu = menu;
+    }
+    private async void RenameSeason(object? sender, RoutedEventArgs e) => await RenameEpisodesAsync();
+
+    private async Task RenameEpisodesAsync(SeriesEpisodeRow? episode = null)
+    {
+        if (DataContext is not SeriesViewModel model || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var plan = await model.CreateEpisodeRenamePlanAsync(episode);
+        if (plan is null) return;
+        var dialog = new EpisodeRenameWindow(plan);
+        await dialog.ShowDialog(owner);
+        if (dialog.IsAccepted) await model.RenameEpisodesAsync(plan);
     }
     private async void ReloadShow(object? sender, RoutedEventArgs e)
     {

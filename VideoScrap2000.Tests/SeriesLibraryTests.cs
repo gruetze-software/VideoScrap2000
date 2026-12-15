@@ -14,6 +14,36 @@ namespace VideoScrap2000.Tests;
 
 public sealed class SeriesLibraryTests
 {
+    [AvaloniaFact]
+    public async Task RapidEpisodeChangesDoNotApplyOutdatedArtwork()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var folder = Directory.CreateDirectory(Path.Combine(root, "Example")).FullName;
+        using var main = new MainViewModel(settings: new AppSettings { SeriesPath = root });
+        try
+        {
+            for (var number = 1; number <= 2; number++)
+            {
+                File.WriteAllBytes(Path.Combine(folder, $"Example S01E0{number}.mkv"), [0]);
+                File.WriteAllBytes(Path.Combine(folder, $"Example S01E0{number}-thumb.png"), [0]);
+            }
+            await main.Series.ScanAsync();
+            await main.Series.EpisodePictureLoadingTask;
+            var first = main.Series.Episodes[0];
+            main.Series.SelectedEpisode = main.Series.Episodes[1];
+            var previous = main.Series.EpisodePictureLoadingTask;
+            main.Series.SelectedEpisode = first;
+            await Task.WhenAll(previous, main.Series.EpisodePictureLoadingTask);
+            Assert.Equal(Path.Combine(folder, "Example S01E01-thumb.png"), main.Series.EpisodePicture?.Path);
+            main.Series.SelectedEpisode = main.Series.Episodes[1];
+            previous = main.Series.EpisodePictureLoadingTask;
+            main.Series.SelectedEpisode = null;
+            await previous;
+            Assert.Null(main.Series.EpisodePicture);
+        }
+        finally { main.Series.CancelPreviews(); Directory.Delete(root, true); }
+    }
+
     [Fact]
     public void DuplicateNetworkEntriesAreReadOnceWhileDifferentEpisodeEditionsRemain()
     {
@@ -324,6 +354,7 @@ public sealed class SeriesLibraryTests
             series.SelectedEpisode = null;
             Assert.Null(series.EpisodePicture);
             series.SelectedEpisode = series.Episodes.Single(row => row.Editor.SeasonNumber == 2);
+            await series.EpisodePictureLoadingTask;
             Assert.Equal(still, series.EpisodePicture?.Path);
         }
         finally { Directory.Delete(root, recursive: true); }

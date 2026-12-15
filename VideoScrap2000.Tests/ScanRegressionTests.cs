@@ -111,8 +111,10 @@ public sealed class ScanRegressionTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task LegacyUniqueImdbMigrationPreservesIdsRelationshipsAndImages()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LegacyCacheMigrationPreservesIdsRelationshipsAndImages(bool uniqueImdb)
     {
         var database = new DatabaseManager(Path.Combine(root, "legacy.sqlite"));
         await database.InitializeDatabaseAsync();
@@ -127,11 +129,13 @@ public sealed class ScanRegressionTests : IDisposable
             var schema = (string)(await command.ExecuteScalarAsync())!;
             var legacySchema = System.Text.RegularExpressions.Regex.Replace(schema,
                 @"^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?Movie", "CREATE TABLE Movie_legacy");
-            legacySchema = legacySchema.Replace("ImdbId TEXT,", "ImdbId TEXT UNIQUE,");
+            if (uniqueImdb) legacySchema = legacySchema.Replace("ImdbId TEXT,", "ImdbId TEXT UNIQUE,");
             command.CommandText = "PRAGMA foreign_keys=OFF;" + legacySchema + "; INSERT INTO Movie_legacy SELECT * FROM Movie; DROP TABLE Movie; ALTER TABLE Movie_legacy RENAME TO Movie; PRAGMA foreign_keys=ON;";
             await command.ExecuteNonQueryAsync();
             command.CommandText = "INSERT INTO ImageCache(MovieId,Type,Data) VALUES(@id,'Poster',X'010203');";
             command.Parameters.AddWithValue("@id", id);
+            await command.ExecuteNonQueryAsync();
+            command.CommandText = "ALTER TABLE Movie DROP COLUMN NfoCreatedAtUtc; PRAGMA user_version=1;";
             await command.ExecuteNonQueryAsync();
         });
         await database.InitializeDatabaseAsync();

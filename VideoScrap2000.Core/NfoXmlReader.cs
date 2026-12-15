@@ -6,9 +6,11 @@ namespace MovieScrap2000;
 
 internal static class NfoXmlReader
 {
-    internal static XmlReader Open(string path)
+    internal static XmlReader Open(string path) =>
+        Open(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+
+    internal static XmlReader Open(Stream stream)
     {
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         try
         {
             var buffer = new byte[512];

@@ -14,7 +14,11 @@ public static class TechnicalMediaReader
     public static bool HasVideoDetails(MovieFileInfo? info) =>
         info?.StreamDetails?.VideoStream is { Width: > 0, Height: > 0, Codec.Length: > 0 };
 
-    public static async Task<MovieFileInfo?> ReadAsync(string path, CancellationToken token, bool reportFailure = false)
+    // Opening a network file and querying its length remain synchronous with FileOptions.Asynchronous.
+    public static Task<MovieFileInfo?> ReadAsync(string path, CancellationToken token, bool reportFailure = false) =>
+        Task.Run(() => ReadCoreAsync(path, token, reportFailure), token);
+
+    private static async Task<MovieFileInfo?> ReadCoreAsync(string path, CancellationToken token, bool reportFailure)
     {
         using var timing = new TraceTiming($"[MediaInfo] Read {path}");
         try
@@ -25,15 +29,25 @@ public static class TechnicalMediaReader
                 if (reportFailure) throw new FileNotFoundException("Keine Videodatei vorhanden.");
                 return null;
             }
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.Asynchronous);
-            if (stream.Length == 0)
+            FileStream stream;
+            long length;
+            using (new TraceTiming($"[MediaInfo] Open file: {path}"))
+            {
+                stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.Asynchronous);
+                try { length = stream.Length; }
+                catch { await stream.DisposeAsync(); throw; }
+            }
+            await using var ownedStream = stream;
+            if (length == 0)
             {
                 System.Diagnostics.Trace.WriteLine($"MediaInfo: skipping empty file: {path}");
                 if (reportFailure) throw new InvalidDataException("Die Videodatei ist leer.");
                 return null;
             }
-            var result = await Analyzer.AnalyzeAsync(stream, leaveOpen: true, cancellationToken: token);
+            MediaAnalysisResult result;
+            using (new TraceTiming($"[MediaInfo] Analyze stream: {path}"))
+                result = await Analyzer.AnalyzeAsync(stream, leaveOpen: true, cancellationToken: token);
             token.ThrowIfCancellationRequested();
             var info = result.Success ? Convert(result) : null;
             if (HasVideoDetails(info)) return info;

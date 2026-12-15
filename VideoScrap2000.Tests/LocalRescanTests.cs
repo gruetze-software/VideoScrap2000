@@ -114,8 +114,20 @@ public sealed class LocalRescanTests : IDisposable
             window.MouseDown(position, MouseButton.Right);
             window.MouseUp(position, MouseButton.Right);
             Assert.True(selector.ContextMenu!.IsOpen);
-            Assert.Equal(Locale.T("Neu einlesen"), Assert.IsType<MenuItem>(Assert.Single(selector.ContextMenu.Items)).Header);
+            Assert.Equal(new[] { Locale.T("Neu einlesen"), Locale.T("Episodendateien umbenennen …") },
+                selector.ContextMenu.Items.OfType<MenuItem>().Select(item => item.Header));
+            Assert.All(selector.ContextMenu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEnabled));
             selector.ContextMenu.Close();
+            var episodeRow = Assert.Single(view.GetVisualDescendants().OfType<ListBoxItem>(),
+                item => item.DataContext is SeriesEpisodeRow);
+            position = episodeRow.TranslatePoint(new Point(episodeRow.Bounds.Width - 4, episodeRow.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(position, MouseButton.Right);
+            window.MouseUp(position, MouseButton.Right);
+            Assert.True(episodeRow.ContextMenu!.IsOpen);
+            var rename = Assert.IsType<MenuItem>(Assert.Single(episodeRow.ContextMenu.Items));
+            Assert.Equal(Locale.T("Episodendateien umbenennen …"), rename.Header);
+            Assert.True(rename.IsEnabled);
+            episodeRow.ContextMenu.Close();
         }
         finally { window.Close(); }
         var seasonTwo = show.Episodes.Single(episode => episode.Editor.SeasonNumber == 2);

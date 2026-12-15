@@ -62,6 +62,7 @@ public static partial class SeriesLibrary
             string[] files;
             // Some SMB servers mix directory results when several recursive enumerators
             // run concurrently. Snapshot one directory tree at a time, then read NFOs in parallel.
+            using (new TraceTiming($"[Series scan] Enumerate files: {folder}"))
             lock (DirectoryEnumerationLock)
             {
                 token.ThrowIfCancellationRequested();
@@ -72,7 +73,9 @@ public static partial class SeriesLibrary
                     AttributesToSkip = FileAttributes.ReparsePoint
                 }).Select(file => { token.ThrowIfCancellationRequested(); return file; }).ToArray();
             }
-            var episodes = ReadEpisodes(files, token);
+            List<SeriesEpisode> episodes;
+            using (new TraceTiming($"[Series scan] Read episode NFOs: {folder}"))
+                episodes = ReadEpisodes(files, token);
             if (episodes.Count == 0 && !hasNfo) return null;
             var metadata = ReadMetadata(nfo, "tvshow");
             metadata.SetElementValue("title", (string?)metadata.Element("title") ?? Path.GetFileName(folder));

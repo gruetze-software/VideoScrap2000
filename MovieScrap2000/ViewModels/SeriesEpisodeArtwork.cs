@@ -28,11 +28,36 @@ public partial class SeriesViewModel
         return EpisodePictureExtensions.Select(extension => stem + extension).FirstOrDefault(File.Exists);
     }
 
+    private CancellationTokenSource? episodePictureLoading;
+    internal Task EpisodePictureLoadingTask { get; private set; } = Task.CompletedTask;
+
     private void RefreshEpisodePicture()
     {
-        EpisodePicture = SelectedEpisode is { } row
-            ? row.PendingPicture ?? (FindEpisodePicture(row) is { } path ? new(path) : null)
-            : null;
+        episodePictureLoading?.Cancel();
+        EpisodePicture = SelectedEpisode?.PendingPicture;
+        EpisodePictureLoadingTask = SelectedEpisode is { PendingPicture: null } row
+            ? LoadEpisodePictureAsync(row) : Task.CompletedTask;
+    }
+
+    private async Task LoadEpisodePictureAsync(SeriesEpisodeRow row)
+    {
+        using var cts = new CancellationTokenSource();
+        episodePictureLoading = cts;
+        var videoPath = row.Episode.VideoPath;
+        try
+        {
+            var path = await Task.Run(() =>
+            {
+                using var timing = new TraceTiming($"[Series] Find episode artwork: {videoPath}");
+                return FindEpisodePicture(row);
+            }, cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            if (ReferenceEquals(row, SelectedEpisode) && row.Episode.VideoPath == videoPath && row.PendingPicture is null)
+                EpisodePicture = path is null ? null : new(path);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { System.Diagnostics.Trace.WriteLine(ex); }
+        finally { if (ReferenceEquals(episodePictureLoading, cts)) episodePictureLoading = null; }
     }
 
     private async Task SaveEpisodePictureAsync(SeriesEpisodeRow row, CancellationToken token)

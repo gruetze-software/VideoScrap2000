@@ -139,7 +139,8 @@
                     <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:SeriesSeason"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
                   </ComboBox>
                 </StackPanel>
-                <ListBox x:Name="EpisodeList" Grid.Row="1" ItemsSource="{Binding Episodes}" SelectedItem="{Binding SelectedEpisode}" Margin="0,8">
+                <ListBox x:Name="EpisodeList" Grid.Row="1" ItemsSource="{Binding Episodes}" SelectedItem="{Binding SelectedEpisode}" Margin="0,8"
+                         ContainerPrepared="PrepareEpisodeRow" ContainerClearing="ClearRowMenu">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:SeriesEpisodeRow">
                       <StackPanel Spacing="4">

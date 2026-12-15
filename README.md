@@ -38,7 +38,10 @@ VideoScrap 2000 is a desktop library manager for movies and TV shows on Windows,
 
 #### Flatpak: Linux Mint and other distributions with Flatpak support
 
-Awaiting approval. In the meantime, download a package from the [latest release](https://github.com/gruetze-software/VideoScrap2000/releases/latest).
+<a href="https://flathub.org/apps/de.gruetze_software.VideoScrap2000">
+  <img src="https://dl.flathub.org/assets/badges/flathub-badge-en.svg"
+       alt="Get it on Flathub" width="200">
+</a>
 
 #### Apple macOS: Mac App Store
 
@@ -46,7 +49,7 @@ Awaiting approval. In the meantime, download a package from the [latest release]
 
 [Other Downloads](https://github.com/gruetze-software/VideoScrap2000/releases/latest#downloads)
 
-1. Install the Windows app from the **Microsoft Store** or the Snap from the **Snap Store**. For other Linux packages and macOS, choose your operating system and architecture in **GitHub Releases**. On Linux Mint, Ubuntu or Debian, install the **DEB** package. On macOS, open the signed and notarized **DMG** and drag the app into **Applications**. For archives, choose **self-contained** to include .NET 10, or **framework-dependent** if .NET 10 is already installed.
+1. Install the Windows app from the **Microsoft Store**, the Snap from the **Snap Store**, or the Flatpak from **Flathub**. For other Linux packages and macOS, choose your operating system and architecture in **GitHub Releases**. On Linux Mint, Ubuntu or Debian, the **DEB** package is also available. On macOS, open the signed and notarized **DMG** and drag the app into **Applications**. For archives, choose **self-contained** to include .NET 10, or **framework-dependent** if .NET 10 is already installed.
 2. Open **Settings** and choose your movie and TV folders. Use one subfolder per movie or show; TV shows may contain season folders.
 3. Select **Scan library**, find metadata, review the results and choose **Save changes**.
 

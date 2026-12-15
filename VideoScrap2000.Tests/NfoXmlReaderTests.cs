@@ -28,6 +28,8 @@ public sealed class NfoXmlReaderTests
         {
             Assert.Equal(created, MovieFileFacts.Read(folder, Path.Combine(folder, "movie.mkv")).NfoCreatedAtUtc);
             Assert.Equal("Grüße 日本", MovieManager.LoadExistingNfoDocument(path).Root!.Element("title")!.Value);
+            using var memoryReader = NfoXmlReader.Open(new MemoryStream(File.ReadAllBytes(path)));
+            Assert.Equal("Grüße 日本", System.Xml.Linq.XDocument.Load(memoryReader).Root!.Element("title")!.Value);
             Assert.Equal(0, exceptions);
         }
         finally
@@ -50,6 +52,8 @@ public sealed class NfoXmlReaderTests
         {
             File.WriteAllText(path, $"<?xml version=\"1.0\" encoding=\"{name}\"?><movie><title>Grüße</title></movie>", Encoding.GetEncoding(name));
             Assert.Equal("Grüße", MovieManager.LoadExistingNfoDocument(path).Root!.Element("title")!.Value);
+            using var memoryReader = NfoXmlReader.Open(new MemoryStream(File.ReadAllBytes(path)));
+            Assert.Equal("Grüße", System.Xml.Linq.XDocument.Load(memoryReader).Root!.Element("title")!.Value);
         }
         finally { File.Delete(path); }
     }

@@ -13,7 +13,66 @@ public sealed class StartupFileCheckTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [AvaloniaFact]
-    public async Task CachedStartupDefersFolderChecksAndBackgroundKeepsOrderSelectionAndEdits()
+    public async Task BackgroundChecksWaitForActiveOperationsAndResumeWithoutRestarting()
+    {
+        var database = new DatabaseManager(Path.Combine(root, "paused.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        foreach (var name in new[] { "A", "B" })
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            await metadata.SaveMovieAsync(new Movie { Title = name }, folder, "", false, Ct, writeFiles: false);
+        }
+        using var model = new MainViewModel(database, new AppSettings());
+        await model.InitializeAsync();
+        await model.ArtworkLoadingTask;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var operation = model.RunAsync(token => release.Task.WaitAsync(token));
+        Task waiting = Task.CompletedTask;
+        try
+        {
+            Assert.True(model.IsBusy);
+            waiting = model.WaitForBackgroundFileChecksAsync(Ct);
+            Assert.False(waiting.IsCompleted);
+            using var cancelled = new CancellationTokenSource();
+            var cancellableWait = model.WaitForBackgroundFileChecksAsync(cancelled.Token);
+            cancelled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancellableWait);
+            model.StartBackgroundFileChecks();
+            await Task.Yield();
+            Assert.False(model.FileFactsLoadingTask.IsCompleted);
+            Assert.Equal(0, model.FileCheckCompleted);
+        }
+        finally { release.TrySetResult(); await operation; }
+        await Task.WhenAll(waiting, model.FileFactsLoadingTask).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.False(model.IsCheckingFiles);
+        Assert.Equal(2, model.FileCheckCompleted);
+        Assert.All(model.Movies, movie => Assert.NotNull(movie.FileFacts));
+    }
+
+    [AvaloniaFact]
+    public async Task ExplicitFileRefreshInsideAnOperationDoesNotWaitForItself()
+    {
+        var database = new DatabaseManager(Path.Combine(root, "explicit.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        var folder = Directory.CreateDirectory(Path.Combine(root, "Film")).FullName;
+        await metadata.SaveMovieAsync(new Movie { Title = "Film" }, folder, "", false, Ct, writeFiles: false);
+        using var model = new MainViewModel(database, new AppSettings());
+        await model.InitializeAsync();
+        await model.ArtworkLoadingTask;
+        var completed = false;
+        await model.RunAsync(async _ =>
+        {
+            await model.RefreshFileFactsAsync(reorder: true);
+            completed = true;
+        }).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.True(completed, model.Status);
+        Assert.Equal(1, model.FileCheckCompleted);
+    }
+
+    [AvaloniaFact]
+    public async Task CachedStartupDefersFolderChecksAndBackgroundKeepsSelectionAndEdits()
     {
         var database = new DatabaseManager(Path.Combine(root, "cache.sqlite"));
         await database.InitializeDatabaseAsync();
@@ -24,6 +83,11 @@ public sealed class StartupFileCheckTests : IDisposable
             await metadata.SaveMovieAsync(new Movie { Title = name }, folder, Path.Combine(folder, "Film.mkv"), false, Ct, writeFiles: false);
         }
         await File.WriteAllTextAsync(Path.Combine(root, "A", "movie.nfo"), "<movie><title>A</title></movie>", Ct);
+        var cachedB = (await metadata.LoadMoviesAsync()).Single(movie => movie.Title == "B");
+        await metadata.CacheMovieFileFactsAsync(cachedB.Id, cachedB.FolderPath, new(null, true, true)
+        {
+            NfoCreatedAtUtc = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        }, Ct);
         Directory.Delete(Path.Combine(root, "B"));
 
         using var model = new MainViewModel(database, new AppSettings());
@@ -56,7 +120,8 @@ public sealed class StartupFileCheckTests : IDisposable
         Assert.Equal(3, model.FileCheckTotal);
         Assert.Equal(new[] { 1, 2, 3 }, progress);
 
-        Assert.Equal(order, model.Movies);
+        Assert.Equal(order.OrderByDescending(movie => movie.MissingMetadata).ThenByDescending(movie => movie.MetadataCapturedAtUtc)
+            .ThenBy(movie => movie.Title, StringComparer.CurrentCultureIgnoreCase), model.Movies);
         Assert.Same(selection, model.SelectedMovie);
         Assert.Equal("Unsaved edit", model.Title);
         Assert.True(unavailable.IsFolderUnavailable);

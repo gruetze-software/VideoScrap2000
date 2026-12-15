@@ -13,7 +13,7 @@ public partial class MainViewModel
         if (path is null) return;
         movie.VideoFilePath = path;
         if (movie.FullMovieNFO is { } nfo) nfo.FileInfo = null;
-        movie.UpdateFileFacts(MovieFileFacts.Read(movie.FolderPath, path));
+        movie.UpdateFileFacts(await ReadAndCacheFileFactsAsync(movie, token));
         if (ReferenceEquals(movie, SelectedMovie))
         {
             MediaInfo = null;
