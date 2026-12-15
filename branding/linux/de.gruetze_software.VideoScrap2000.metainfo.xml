@@ -51,19 +51,19 @@
   </recommends>
   <screenshots>
     <screenshot type="default">
-      <caption>Main dialog with selected demo movie</caption>
-      <caption xml:lang="de">Haupt-Dialog mit einem ausgewählten Demo-Film</caption>
-      <image type="source" width="1183" height="877">https://raw.githubusercontent.com/gruetze-software/VideoScrap2000/5bd19d8647e113c884f91dbe258460e05da45eeb/branding/screenshots/screenshot1main_linux.png</image>
+      <caption>Movie library with the cast of a demo movie</caption>
+      <caption xml:lang="de">Filmbibliothek mit der Besetzung eines Demo-Films</caption>
+      <image type="source" width="1269" height="911">https://raw.githubusercontent.com/gruetze-software/VideoScrap2000/42d9f1692fb2e3d11c1f7b3b17451a25b5bc348f/branding/screenshots/linuxmint/movie-cast.png</image>
     </screenshot>
     <screenshot>
-     <caption>Main dialog with selected demo movie cast view</caption>
-      <caption xml:lang="de">Haupt-Dialog mit einem ausgewählten Demo-Film und Darsteller</caption>
-      <image type="source" width="1183" height="877">https://raw.githubusercontent.com/gruetze-software/VideoScrap2000/5bd19d8647e113c884f91dbe258460e05da45eeb/branding/screenshots/screenshot2main_linux.png</image>
+      <caption>Poster, fanart and other artwork for a demo movie</caption>
+      <caption xml:lang="de">Poster, Fanart und weitere Grafiken für einen Demo-Film</caption>
+      <image type="source" width="1269" height="911">https://raw.githubusercontent.com/gruetze-software/VideoScrap2000/42d9f1692fb2e3d11c1f7b3b17451a25b5bc348f/branding/screenshots/linuxmint/movie-artwork.png</image>
     </screenshot>
     <screenshot>
-      <caption>Main dialog with selected demo tv show artwork-view</caption>
-      <caption xml:lang="de">Haupt-Dialog mit einer ausgewählten Demo-Serie und Artwork-Seite</caption>
-      <image type="source" width="1183" height="877">https://raw.githubusercontent.com/gruetze-software/VideoScrap2000/5bd19d8647e113c884f91dbe258460e05da45eeb/branding/screenshots/screenshot3main_linux.png</image>
+      <caption>TV show library with episode details for a demo show</caption>
+      <caption xml:lang="de">Serienbibliothek mit Episodendetails einer Demo-Serie</caption>
+      <image type="source" width="1269" height="911">https://raw.githubusercontent.com/gruetze-software/VideoScrap2000/42d9f1692fb2e3d11c1f7b3b17451a25b5bc348f/branding/screenshots/linuxmint/tv-show-episodes.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1" />
