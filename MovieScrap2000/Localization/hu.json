@@ -338,7 +338,7 @@
   "Die Demo verwendet ausschließlich mitgelieferte Beispieldaten.": "A demó kizárólag a mellékelt mintaadatokat használja.",
   "Die Demo enthält keine abspielbaren Videos.": "A demó nem tartalmaz lejátszható videókat.",
   "Erkunde die Anwendung mit erfundenen Filmen, Serien und eigenen Bildern. Die Demo verwendet einen separaten Speicherbereich. Deine Sammlung und Einstellungen bleiben unverändert.": "Fedezd fel az alkalmazást kitalált filmekkel, sorozatokkal és saját grafikákkal. A demó külön tárhelyet használ. A gyűjteményed és a mentett beállításaid nem változnak.",
-  "Die Oberfläche ist auf Deutsch, Englisch, Ungarisch, Spanisch, Französisch und Polnisch verfügbar. Bei anderen Systemsprachen erscheint sie auf Englisch. Metadaten und Artworks folgen standardmäßig der Systemsprache.": "A felület németül, angolul, magyarul, spanyolul, franciául és lengyelül érhető el. Más rendszernyelvek esetén a felület angolul jelenik meg. A metaadatok és grafikák alapértelmezésben a rendszer nyelvét követik.",
+  "Die Oberfläche folgt der Systemsprache, sofern eine Übersetzung verfügbar ist. Andernfalls wird Englisch verwendet. Metadaten und Artworks folgen standardmäßig der Systemsprache.": "A felület a rendszer nyelvét követi, ha van hozzá fordítás, különben angolul jelenik meg. A metaadatok és képek alapértelmezés szerint a rendszer nyelvét követik.",
   "TMDB unterstützt viele ISO-639-1-Sprachen. Übersetzungen sind je nach Titel und Feld unterschiedlich vollständig. Ohne Übersetzung können Originaltexte oder leere Felder erscheinen. Texte werden nicht automatisch übersetzt.": "A TMDB számos ISO-639-1 nyelvet támogat. A fordítások teljessége címenként és mezőnként eltér. Hiányzó fordítás esetén eredeti nyelvű szöveg vagy üres mező jelenhet meg. A szövegek nem lesznek automatikusan lefordítva.",
   "TMDB und Fanart.tv bieten Bilder in den vorhandenen Sprachen. Die gewünschte Sprache wird zuerst angezeigt, danach sprachneutrale und andere Bilder. Bildtexte werden nicht übersetzt; Episodenbilder sind meist sprachneutral.": "A TMDB és a Fanart.tv a rendelkezésre álló nyelveken kínál képeket. Elsőként a választott nyelv jelenik meg, utána a nyelvfüggetlen és az egyéb képek. A képeken lévő szöveg nem lesz lefordítva; az epizódképek többnyire nyelvfüggetlenek.",
   "Aktuelle Abfragesprache: {0}": "Aktuális lekérdezési nyelv: {0}",
@@ -435,5 +435,7 @@
   "{0} Begleitdateien": "{0} kísérőfájl",
   "Hinweise zur Umbenennung": "Átnevezési tudnivalók",
   "Status": "Állapot",
-  "Hintergrundprüfung pausiert: {0} von {1} Einträgen": "Háttérellenőrzés szüneteltetve: {0} / {1} bejegyzés"
+  "Hintergrundprüfung pausiert: {0} von {1} Einträgen": "Háttérellenőrzés szüneteltetve: {0} / {1} bejegyzés",
+  "Info": "Névjegy",
+  "Version {0} · Build {1}": "Verzió {0} · Build {1}"
 }

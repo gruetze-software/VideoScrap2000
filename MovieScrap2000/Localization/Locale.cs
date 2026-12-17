@@ -18,7 +18,10 @@ public static class Locale
         ["hu"] = ReadTranslations("hu"),
         ["es"] = ReadTranslations("es"),
         ["fr"] = ReadTranslations("fr"),
-        ["pl"] = ReadTranslations("pl")
+        ["pl"] = ReadTranslations("pl"),
+        ["ru"] = ReadTranslations("ru"),
+        ["zh"] = ReadTranslations("zh"),
+        ["hi"] = ReadTranslations("hi")
     };
     private static readonly Dictionary<string, string> OriginalKeys = CreateOriginalKeys();
     private static readonly List<(Regex Pattern, string Key)> Patterns = CreatePatterns();

@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using MovieScrap2000;
+using VideoScrap2000.Localization;
 using VideoScrap2000.Views;
 using Xunit;
 
@@ -30,7 +31,9 @@ public sealed class BuildNumberTests
         var window = new AboutWindow();
         try
         {
-            Assert.Contains("Build " + BuildInfo.Number, window.FindControl<TextBlock>("VersionText")!.Text!);
+            Assert.Equal(string.Format(Locale.T("Version {0} · Build {1}"),
+                typeof(AboutWindow).Assembly.GetName().Version!.ToString(3), BuildInfo.Number),
+                window.FindControl<TextBlock>("VersionText")!.Text);
             using var protocol = new DebugProtocol();
             Assert.Contains("Build: " + BuildInfo.Number, protocol.Snapshot());
         }

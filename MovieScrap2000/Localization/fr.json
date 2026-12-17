@@ -338,7 +338,7 @@
   "Die Demo verwendet ausschließlich mitgelieferte Beispieldaten.": "La démo utilise uniquement les données d’exemple fournies.",
   "Die Demo enthält keine abspielbaren Videos.": "La démo ne contient aucune vidéo lisible.",
   "Erkunde die Anwendung mit erfundenen Filmen, Serien und eigenen Bildern. Die Demo verwendet einen separaten Speicherbereich. Deine Sammlung und Einstellungen bleiben unverändert.": "Explorez l’application avec des films et des séries fictifs et des illustrations originales. La démo utilise un espace de stockage distinct et préserve votre collection et vos paramètres.",
-  "Die Oberfläche ist auf Deutsch, Englisch, Ungarisch, Spanisch, Französisch und Polnisch verfügbar. Bei anderen Systemsprachen erscheint sie auf Englisch. Metadaten und Artworks folgen standardmäßig der Systemsprache.": "L’interface est disponible en allemand, anglais, hongrois, espagnol, français et polonais. Si la langue du système est différente, l’interface utilise l’anglais. Les métadonnées et les illustrations suivent par défaut la langue du système.",
+  "Die Oberfläche folgt der Systemsprache, sofern eine Übersetzung verfügbar ist. Andernfalls wird Englisch verwendet. Metadaten und Artworks folgen standardmäßig der Systemsprache.": "L’interface utilise la langue du système si une traduction est disponible, sinon l’anglais. Les métadonnées et les illustrations suivent par défaut la langue du système.",
   "TMDB unterstützt viele ISO-639-1-Sprachen. Übersetzungen sind je nach Titel und Feld unterschiedlich vollständig. Ohne Übersetzung können Originaltexte oder leere Felder erscheinen. Texte werden nicht automatisch übersetzt.": "TMDB prend en charge de nombreuses langues ISO 639-1. Les traductions disponibles varient selon le titre et le champ. En l’absence de traduction, le texte original peut s’afficher ou le champ peut rester vide. Le texte n’est pas traduit automatiquement.",
   "TMDB und Fanart.tv bieten Bilder in den vorhandenen Sprachen. Die gewünschte Sprache wird zuerst angezeigt, danach sprachneutrale und andere Bilder. Bildtexte werden nicht übersetzt; Episodenbilder sind meist sprachneutral.": "TMDB et Fanart.tv fournissent des images dans les langues disponibles. Votre langue préférée apparaît en premier, suivie des images sans langue, puis des autres. Le texte des images n’est pas traduit. Les images d’épisodes sont généralement sans langue.",
   "Aktuelle Abfragesprache: {0}": "Langue de la requête actuelle : {0}",
@@ -435,5 +435,7 @@
   "{0} Begleitdateien": "{0} fichiers associés",
   "Hinweise zur Umbenennung": "Notes sur le renommage",
   "Status": "État",
-  "Hintergrundprüfung pausiert: {0} von {1} Einträgen": "Vérification en arrière-plan suspendue : {0} entrées sur {1}"
+  "Hintergrundprüfung pausiert: {0} von {1} Einträgen": "Vérification en arrière-plan suspendue : {0} entrées sur {1}",
+  "Info": "À propos",
+  "Version {0} · Build {1}": "Version {0} · Build {1}"
 }

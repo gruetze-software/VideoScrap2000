@@ -26,6 +26,21 @@ public sealed class InterfaceLanguageTests
     [InlineData("fr-CA", "fr", "fr-FR")]
     [InlineData("pl-PL", "pl", "pl-PL")]
     [InlineData("pl", "pl", "pl-PL")]
+    [InlineData("ru-RU", "ru", "ru-RU")]
+    [InlineData("ru_KZ", "ru", "ru-RU")]
+    [InlineData("zh-CN", "zh", "zh-CN")]
+    [InlineData("zh-SG", "zh", "zh-CN")]
+    [InlineData("zh-Hans", "zh", "zh-CN")]
+    [InlineData("zh-Hans-HK", "zh", "zh-CN")]
+    [InlineData("zh", "zh", "zh-CN")]
+    [InlineData("zh-TW", "en", "en-US")]
+    [InlineData("zh-HK", "en", "en-US")]
+    [InlineData("zh_Hant_CN", "en", "en-US")]
+    [InlineData("zh-CHT", "en", "en-US")]
+    [InlineData("hi-IN", "hi", "hi-IN")]
+    [InlineData("hi_IN", "hi", "hi-IN")]
+    [InlineData("en-IN", "en", "en-US")]
+    [InlineData("mr-IN", "en", "en-US")]
     [InlineData("de-AT", "de", "de-DE")]
     [InlineData("sv-SE", "en", "en-US")]
     public void AutomaticInterfaceUsesSupportedClientLanguageAndFallsBackToEnglish(string client, string code, string culture)
@@ -53,7 +68,10 @@ public sealed class InterfaceLanguageTests
                 ["hu"] = "42 film betöltve.",
                 ["es"] = "Se han cargado 42 películas.",
                 ["fr"] = "42 films chargés.",
-                ["pl"] = "Wczytane filmy: 42."
+                ["pl"] = "Wczytane filmy: 42.",
+                ["ru"] = "Загружено фильмов: 42.",
+                ["zh"] = "已加载 42 部电影。",
+                ["hi"] = "कुल 42 फ़िल्में लोड हुईं।"
             };
             foreach (var (language, expected) in statuses)
             {
@@ -74,6 +92,9 @@ public sealed class InterfaceLanguageTests
     [InlineData("es")]
     [InlineData("fr")]
     [InlineData("pl")]
+    [InlineData("ru")]
+    [InlineData("zh")]
+    [InlineData("hi")]
     public void TranslationCoversEveryKeyAndPreservesPlaceholders(string language)
     {
         var assembly = typeof(Locale).Assembly;
@@ -98,6 +119,9 @@ public sealed class InterfaceLanguageTests
     [InlineData(4, "es", "Español", "Ajustes", "Un lugar para grandes películas.", "Fecha de incorporación", "Sistema")]
     [InlineData(5, "fr", "Français", "Paramètres", "Une place pour les grands films.", "Date d’ajout", "Système")]
     [InlineData(6, "pl", "Polski", "Ustawienia", "Miejsce na wielkie kino.", "Data dodania", "Systemowy")]
+    [InlineData(7, "ru", "Русский", "Настройки", "Место для отличного кино.", "Дата добавления", "Системная")]
+    [InlineData(8, "zh", "简体中文", "设置", "为精彩电影留一席之地。", "收录日期", "跟随系统")]
+    [InlineData(9, "hi", "हिन्दी", "सेटिंग्स", "बेहतरीन फ़िल्मों के लिए जगह।", "जोड़ने की तारीख", "सिस्टम के अनुसार")]
     public async Task SettingsPreviewShowsLocalizedStaticLabelsAndFlagsAndCancelRestoresEnglish(
         int selectionIndex, string language, string languageName, string title, string emptyTitle, string dateAdded, string system)
     {
@@ -111,7 +135,7 @@ public sealed class InterfaceLanguageTests
         try
         {
             var languages = settings.FindControl<ComboBox>("InterfaceLanguage")!;
-            Assert.Equal(7, languages.Items.Count);
+            Assert.Equal(10, languages.Items.Count);
             for (var index = 1; index < languages.Items.Count; index++)
             {
                 var row = Assert.IsType<StackPanel>(Assert.IsType<ComboBoxItem>(languages.Items[index]).Content);
@@ -131,6 +155,7 @@ public sealed class InterfaceLanguageTests
             var selected = Assert.IsType<StackPanel>(Assert.IsType<ComboBoxItem>(languages.SelectedItem).Content);
             Assert.Equal(languageName, Assert.Single(selected.Children.OfType<TextBlock>()).Text);
             Assert.Contains(main.GetVisualDescendants().OfType<Button>(), button => button.Content?.ToString() == title);
+            Assert.Contains(main.GetVisualDescendants().OfType<Button>(), button => button.Content?.ToString() == Locale.T("Info"));
             foreach (var (window, name, expected) in new[] { ((Window)main, "MovieSort", dateAdded), ((Window)settings, "ThemeSelection", system) })
             {
                 var selection = window.FindControl<ComboBox>(name)!;
@@ -154,6 +179,8 @@ public sealed class InterfaceLanguageTests
             try
             {
                 about.Show(main);
+                Assert.Equal(string.Format(Locale.T("Version {0} · Build {1}"), model.Version, BuildInfo.Number),
+                    about.FindControl<TextBlock>("VersionText")!.Text);
                 Capture(about, $"about-{language}");
                 var scroll = about.GetVisualDescendants().OfType<ScrollViewer>().First();
                 scroll.ScrollToEnd();
@@ -174,6 +201,9 @@ public sealed class InterfaceLanguageTests
     [InlineData("es")]
     [InlineData("fr")]
     [InlineData("pl")]
+    [InlineData("ru")]
+    [InlineData("zh")]
+    [InlineData("hi")]
     public void AllStaticLocalizedLabelsResolveInEveryLanguage(string language)
     {
         var previous = Locale.Language;
@@ -189,6 +219,25 @@ public sealed class InterfaceLanguageTests
                     Assert.True(Avalonia.Application.Current!.Resources.TryGetResource(key, null, out var value), $"{Path.GetFileName(file)}: {key}");
                     Assert.False(string.IsNullOrWhiteSpace(value as string), $"{Path.GetFileName(file)}: {key}");
                 }
+        }
+        finally { Locale.Apply(previous); }
+    }
+
+    [AvaloniaFact]
+    public void HindiReorderedPlaceholdersPreserveCompletedAndTotalCounts()
+    {
+        var previous = Locale.Language;
+        try
+        {
+            Locale.Apply("hi");
+            var status = Locale.T("3 von 7 Ordnern geprüft · 2 Fehler");
+            Assert.Equal("7 में से 3 फ़ोल्डर जाँचे · 2 त्रुटियाँ", status);
+            Locale.Apply("en");
+            Assert.Equal("3 of 7 folders checked · 2 errors", Locale.T(status));
+            Assert.Equal("zh-CN", LanguagePreferences.Resolve("zh", clientCulture: "zh-TW"));
+            Assert.Equal("hi-IN", LanguagePreferences.ResolveContent("System", "hi-IN"));
+            Assert.Equal("en-IN", LanguagePreferences.ResolveContent("System", "en-IN"));
+            Assert.Equal("zh-TW", LanguagePreferences.ResolveContent("System", "zh-TW"));
         }
         finally { Locale.Apply(previous); }
     }

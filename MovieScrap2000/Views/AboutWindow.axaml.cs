@@ -11,7 +11,7 @@ public partial class AboutWindow : Window
     public AboutWindow()
     {
         InitializeComponent();
-        VersionText.Text = $"Version {currentVersion} · Build {BuildInfo.Number}";
+        VersionText.Text = string.Format(T("Version {0} · Build {1}"), currentVersion, BuildInfo.Number);
         UpdatePanel.IsVisible = ReleaseUpdateCheck.IsAvailable;
         CheckUpdateButton.Content = T("Nach Updates suchen");
         DownloadUpdateButton.Content = T("Zur Download-Seite");
