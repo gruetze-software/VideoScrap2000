@@ -9,7 +9,7 @@
     <Product>VideoScrap 2000</Product>
     <ApplicationIcon>Assets/videoscrap-2000.ico</ApplicationIcon>
     <Company>Grütze-Software</Company>
-    <Version>1.5.7</Version>
+    <Version>1.5.8</Version>
     <FileVersion>$(VideoScrapBuildNumber).0</FileVersion>
     <InformationalVersion>$(Version)+build.$(VideoScrapBuildNumber)</InformationalVersion>
     <Copyright>© 2026 Grütze-Software</Copyright>
@@ -35,6 +35,8 @@
     <EmbeddedResource Include="Localization/ru.json" LogicalName="VideoScrap2000.Localization.ru.json" />
     <EmbeddedResource Include="Localization/zh.json" LogicalName="VideoScrap2000.Localization.zh.json" />
     <EmbeddedResource Include="Localization/hi.json" LogicalName="VideoScrap2000.Localization.hi.json" />
+    <EmbeddedResource Include="Localization/it.json" LogicalName="VideoScrap2000.Localization.it.json" />
+    <EmbeddedResource Include="Localization/ja.json" LogicalName="VideoScrap2000.Localization.ja.json" />
     <ProjectReference Include="../VideoScrap2000.Core/VideoScrap2000.Core.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.4" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.4" Condition="'$(RuntimeIdentifier)' == ''" />

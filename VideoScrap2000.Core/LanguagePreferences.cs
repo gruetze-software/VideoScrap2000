@@ -3,11 +3,12 @@ namespace MovieScrap2000;
 
 public static class LanguagePreferences
 {
-    private static readonly string[] InterfaceOptions = ["System", "de", "en", "hu", "es", "fr", "pl", "ru", "zh", "hi"];
+    private static readonly string[] InterfaceOptions = ["System", "en", "de", "es", "es-AR", "fr", "it", "hu", "pl", "ru", "hi", "ja", "zh"];
     private static readonly Dictionary<string, string> InterfaceCultures = new()
     {
         ["de"] = "de-DE", ["en"] = "en-US", ["hu"] = "hu-HU", ["es"] = "es-ES", ["fr"] = "fr-FR", ["pl"] = "pl-PL",
-        ["ru"] = "ru-RU", ["zh"] = "zh-CN", ["hi"] = "hi-IN"
+        ["ru"] = "ru-RU", ["zh"] = "zh-CN", ["hi"] = "hi-IN",
+        ["es-AR"] = "es-AR", ["it"] = "it-IT", ["ja"] = "ja-JP"
     };
 
     // Capture the actual client culture before the UI changes CurrentUICulture.
@@ -15,7 +16,9 @@ public static class LanguagePreferences
     public static string ClientLanguage { get; } = InterfaceLanguage(ClientCulture);
     public static string InterfaceLanguage(string culture)
     {
-        var parts = culture.Replace('_', '-').ToLowerInvariant().Split('-');
+        var normalized = culture.Replace('_', '-').ToLowerInvariant();
+        if (normalized == "es-ar") return "es-AR";
+        var parts = normalized.Split('-');
         var code = parts[0];
         // Do not automatically replace a Traditional Chinese client with a Simplified Chinese UI.
         if (code == "zh" && (parts.Contains("hant") || parts.Contains("cht") || !parts.Contains("hans")

@@ -22,6 +22,11 @@ public sealed class InterfaceLanguageTests
     [InlineData("hu_HU", "hu", "hu-HU")]
     [InlineData("es-ES", "es", "es-ES")]
     [InlineData("es_MX", "es", "es-ES")]
+    [InlineData("es-CL", "es", "es-ES")]
+    [InlineData("es-419", "es", "es-ES")]
+    [InlineData("es-AR", "es-AR", "es-AR")]
+    [InlineData("es_AR", "es-AR", "es-AR")]
+    [InlineData("en-AR", "en", "en-US")]
     [InlineData("fr-FR", "fr", "fr-FR")]
     [InlineData("fr-CA", "fr", "fr-FR")]
     [InlineData("pl-PL", "pl", "pl-PL")]
@@ -39,6 +44,10 @@ public sealed class InterfaceLanguageTests
     [InlineData("zh-CHT", "en", "en-US")]
     [InlineData("hi-IN", "hi", "hi-IN")]
     [InlineData("hi_IN", "hi", "hi-IN")]
+    [InlineData("it-IT", "it", "it-IT")]
+    [InlineData("it-CH", "it", "it-IT")]
+    [InlineData("ja-JP", "ja", "ja-JP")]
+    [InlineData("ja", "ja", "ja-JP")]
     [InlineData("en-IN", "en", "en-US")]
     [InlineData("mr-IN", "en", "en-US")]
     [InlineData("de-AT", "de", "de-DE")]
@@ -71,7 +80,9 @@ public sealed class InterfaceLanguageTests
                 ["pl"] = "Wczytane filmy: 42.",
                 ["ru"] = "Загружено фильмов: 42.",
                 ["zh"] = "已加载 42 部电影。",
-                ["hi"] = "कुल 42 फ़िल्में लोड हुईं।"
+                ["hi"] = "कुल 42 फ़िल्में लोड हुईं।",
+                ["it"] = "Caricati 42 film.",
+                ["ja"] = "映画を 42 本読み込みました。"
             };
             foreach (var (language, expected) in statuses)
             {
@@ -79,6 +90,10 @@ public sealed class InterfaceLanguageTests
                 foreach (var source in statuses.Values)
                     Assert.Equal(expected, Locale.T(source));
             }
+            Locale.Apply("es-AR");
+            Assert.Equal("Ajustes", Locale.T("Settings"));
+            Assert.Equal("es-AR", Locale.Culture.Name);
+            Assert.Equal("es-AR", System.Globalization.CultureInfo.CurrentCulture.Name);
             Locale.Apply("hu");
             Assert.Equal("Beállítások", Locale.T("Settings"));
             Assert.Equal("Beállítások", Avalonia.Application.Current!.Resources[Locale.Key("Einstellungen")]);
@@ -95,6 +110,8 @@ public sealed class InterfaceLanguageTests
     [InlineData("ru")]
     [InlineData("zh")]
     [InlineData("hi")]
+    [InlineData("it")]
+    [InlineData("ja")]
     public void TranslationCoversEveryKeyAndPreservesPlaceholders(string language)
     {
         var assembly = typeof(Locale).Assembly;
@@ -115,15 +132,18 @@ public sealed class InterfaceLanguageTests
     }
 
     [AvaloniaTheory]
-    [InlineData(3, "hu", "Magyar", "Beállítások", "Hely a nagy filmeknek.", "Hozzáadás dátuma", "Rendszer")]
-    [InlineData(4, "es", "Español", "Ajustes", "Un lugar para grandes películas.", "Fecha de incorporación", "Sistema")]
-    [InlineData(5, "fr", "Français", "Paramètres", "Une place pour les grands films.", "Date d’ajout", "Système")]
-    [InlineData(6, "pl", "Polski", "Ustawienia", "Miejsce na wielkie kino.", "Data dodania", "Systemowy")]
-    [InlineData(7, "ru", "Русский", "Настройки", "Место для отличного кино.", "Дата добавления", "Системная")]
-    [InlineData(8, "zh", "简体中文", "设置", "为精彩电影留一席之地。", "收录日期", "跟随系统")]
-    [InlineData(9, "hi", "हिन्दी", "सेटिंग्स", "बेहतरीन फ़िल्मों के लिए जगह।", "जोड़ने की तारीख", "सिस्टम के अनुसार")]
+    [InlineData("hu", "Magyar", "Beállítások", "Hely a nagy filmeknek.", "Hozzáadás dátuma", "Rendszer")]
+    [InlineData("es", "Español", "Ajustes", "Un lugar para grandes películas.", "Fecha de incorporación", "Sistema")]
+    [InlineData("fr", "Français", "Paramètres", "Une place pour les grands films.", "Date d’ajout", "Système")]
+    [InlineData("pl", "Polski", "Ustawienia", "Miejsce na wielkie kino.", "Data dodania", "Systemowy")]
+    [InlineData("ru", "Русский", "Настройки", "Место для отличного кино.", "Дата добавления", "Системная")]
+    [InlineData("zh", "简体中文", "设置", "为精彩电影留一席之地。", "收录日期", "跟随系统")]
+    [InlineData("hi", "हिन्दी", "सेटिंग्स", "बेहतरीन फ़िल्मों के लिए जगह।", "जोड़ने की तारीख", "सिस्टम के अनुसार")]
+    [InlineData("es-AR", "Español (Argentina)", "Ajustes", "Un lugar para grandes películas.", "Fecha de incorporación", "Sistema")]
+    [InlineData("it", "Italiano", "Impostazioni", "Uno spazio per i grandi film.", "Data di aggiunta", "Sistema")]
+    [InlineData("ja", "日本語", "設定", "名作映画のための場所。", "追加日", "システムに従う")]
     public async Task SettingsPreviewShowsLocalizedStaticLabelsAndFlagsAndCancelRestoresEnglish(
-        int selectionIndex, string language, string languageName, string title, string emptyTitle, string dateAdded, string system)
+        string language, string languageName, string title, string emptyTitle, string dateAdded, string system)
     {
         var previous = Locale.Language;
         using var model = new MainViewModel(settings: new AppSettings { Language = "en" });
@@ -135,13 +155,17 @@ public sealed class InterfaceLanguageTests
         try
         {
             var languages = settings.FindControl<ComboBox>("InterfaceLanguage")!;
-            Assert.Equal(10, languages.Items.Count);
+            Assert.Equal(13, languages.Items.Count);
+            var languageNames = new List<string?>();
             for (var index = 1; index < languages.Items.Count; index++)
             {
                 var row = Assert.IsType<StackPanel>(Assert.IsType<ComboBoxItem>(languages.Items[index]).Content);
                 Assert.NotNull(Assert.IsType<Image>(row.Children[0]).Source);
+                languageNames.Add(Assert.IsType<TextBlock>(row.Children[1]).Text);
             }
-            languages.SelectedIndex = selectionIndex;
+            Assert.Equal(new[] { "English", "Deutsch", "Español", "Español (Argentina)", "Français", "Italiano", "Magyar",
+                "Polski", "Русский", "हिन्दी", "日本語", "简体中文" }, languageNames);
+            languages.SelectedIndex = LanguagePreferences.ToIndex(language);
             Assert.NotSame(originalCursor, settings.Cursor);
             Assert.Equal("en", Locale.Language);
             await Dispatcher.Yield(DispatcherPriority.SystemIdle);
@@ -204,6 +228,9 @@ public sealed class InterfaceLanguageTests
     [InlineData("ru")]
     [InlineData("zh")]
     [InlineData("hi")]
+    [InlineData("es-AR")]
+    [InlineData("it")]
+    [InlineData("ja")]
     public void AllStaticLocalizedLabelsResolveInEveryLanguage(string language)
     {
         var previous = Locale.Language;

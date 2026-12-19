@@ -21,7 +21,9 @@ public static class Locale
         ["pl"] = ReadTranslations("pl"),
         ["ru"] = ReadTranslations("ru"),
         ["zh"] = ReadTranslations("zh"),
-        ["hi"] = ReadTranslations("hi")
+        ["hi"] = ReadTranslations("hi"),
+        ["it"] = ReadTranslations("it"),
+        ["ja"] = ReadTranslations("ja")
     };
     private static readonly Dictionary<string, string> OriginalKeys = CreateOriginalKeys();
     private static readonly List<(Regex Pattern, string Key)> Patterns = CreatePatterns();
@@ -37,7 +39,7 @@ public static class Locale
     public static void Apply(string preference)
     {
         var culture = CultureInfo.GetCultureInfo(LanguagePreferences.Resolve(preference));
-        Language = culture.TwoLetterISOLanguageName;
+        Language = LanguagePreferences.InterfaceLanguage(culture.Name);
         CultureInfo.CurrentUICulture = culture; CultureInfo.CurrentCulture = culture;
         CultureInfo.DefaultThreadCurrentUICulture = culture; CultureInfo.DefaultThreadCurrentCulture = culture;
         if (Application.Current is { } app)
@@ -57,7 +59,7 @@ public static class Locale
     private static string TranslateKey(string key) => Language switch
     {
         "de" => key,
-        _ when Translations.TryGetValue(Language, out var translations) &&
+        _ when Translations.TryGetValue(Language == "es-AR" ? "es" : Language, out var translations) &&
             translations.TryGetValue(key, out var translated) && !string.IsNullOrWhiteSpace(translated) => translated,
         _ => English.GetValueOrDefault(key, key)
     };

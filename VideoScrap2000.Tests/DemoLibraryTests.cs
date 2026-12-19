@@ -41,7 +41,8 @@ public sealed class DemoLibraryTests
 
             var movieRoot = model.LibraryPath;
             var seriesRoot = model.SeriesPath;
-            model.ApplySettings("do-not-use-this-real-movie-folder", "do-not-use-this-real-series-folder", 1, 2, 2, 2, true);
+            model.ApplySettings("do-not-use-this-real-movie-folder", "do-not-use-this-real-series-folder", 1,
+                LanguagePreferences.ToIndex("en"), 2, 2, true);
             Assert.Equal(movieRoot, model.LibraryPath);
             Assert.Equal(seriesRoot, model.SeriesPath);
             await model.ScanCommand.ExecuteAsync(null);

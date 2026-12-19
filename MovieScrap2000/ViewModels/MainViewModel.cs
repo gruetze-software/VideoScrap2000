@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using MovieScrap2000;
 using VideoScrap2000.Localization;
 using VideoScrap2000.Views;
@@ -334,15 +335,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (!reorder) await WaitForBackgroundFileChecksAsync(token);
                 using var itemTiming = new TraceTiming($"[File check] Movie {movie.Id}: {movie.FolderPath}");
                 var facts = await ReadAndCacheFileFactsAsync(movie, token);
-                token.ThrowIfCancellationRequested();
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                if (token.IsCancellationRequested) return;
+                var publication = Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (!cts.IsCancellationRequested && ReferenceEquals(factsLoading, cts) && ReferenceEquals(snapshot, allMovies))
                     {
                         movie.UpdateFileFacts(facts);
                         FileCheckCompleted++;
                     }
-                });
+                }, DispatcherPriority.Normal, token).GetTask();
+                // The dispatcher may discard a queued update during shutdown.
+                await publication.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (publication.IsCanceled) cts.Cancel();
+                if (publication.IsFaulted) await publication;
             });
             // Reconcile capture-date ordering once after the batch, never per background update.
             if ((reorder || MovieSortIndex == 0) && !cts.IsCancellationRequested && ReferenceEquals(snapshot, allMovies)) Filter();
@@ -434,10 +439,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var selected = SelectedMovie;
         var query = Query.Trim();
+        var genres = query.Contains(';') ? Split(query) : null;
         var grouped = allMovies.Where(movie => actorMovieIds is null || actorMovieIds.Contains(movie.Id))
-            .Where(movie => query.Length == 0 ||
-            $"{movie.Title} {movie.Year} {movie.GenresString}".Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(MatchesQuery)
             .OrderByDescending(movie => movie.MissingMetadata);
+
+        bool MatchesQuery(MovieViewModel movie)
+        {
+            if (genres is null)
+                return query.Length == 0 ||
+                    $"{movie.Title} {movie.Year} {movie.GenresString}".Contains(query, StringComparison.OrdinalIgnoreCase);
+            if (genres.Count == 0 || movie.Title.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+            var movieGenres = movie.GenresString.Split([", ", "; "], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            return genres.All(genre => movieGenres.Contains(genre, StringComparer.OrdinalIgnoreCase));
+        }
+
         var sorted = MovieSortIndex switch
         {
             1 => grouped.ThenBy(m => m.Title, StringComparer.CurrentCultureIgnoreCase),

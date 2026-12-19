@@ -15,6 +15,8 @@ public class LanguageTests
     [InlineData("System", "fr-CA", "fr-CA")]
     [InlineData("System", "de-AT", "de-AT")]
     [InlineData("System", "pt-PT", "pt-PT")]
+    [InlineData("System", "es-AR", "es-AR")]
+    [InlineData("System", "es-CL", "es-CL")]
     [InlineData("System", "zh-Hans-CN", "zh-CN")]
     [InlineData("System", "haw-US", "en-US")]
     [InlineData("fr", "de-DE", "fr-FR")]

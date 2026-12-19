@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using MovieScrap2000;
 using VideoScrap2000.Localization;
 using VideoScrap2000.ViewModels;
+using VideoScrap2000.Views;
 using Xunit;
 
 namespace VideoScrap2000.Tests;
@@ -48,6 +49,44 @@ public sealed class StartupFileCheckTests : IDisposable
         Assert.False(model.IsCheckingFiles);
         Assert.Equal(2, model.FileCheckCompleted);
         Assert.All(model.Movies, movie => Assert.NotNull(movie.FileFacts));
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingTheMainWindowStopsPublishingBackgroundFileChecks()
+    {
+        var database = new DatabaseManager(Path.Combine(root, "close.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        foreach (var name in new[] { "A", "B", "C", "D" })
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            await metadata.SaveMovieAsync(new Movie { Title = name }, folder, "", false, Ct, writeFiles: false);
+        }
+
+        var model = new MainViewModel(database, new AppSettings());
+        var window = new MainWindow(model, initialize: false);
+        try
+        {
+            await model.InitializeAsync();
+            await model.ArtworkLoadingTask;
+            await model.TechnicalDetailsLoadingTask;
+            window.Show();
+            var status = model.Status;
+            model.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(MainViewModel.FileCheckCompleted) && model.FileCheckCompleted == 1)
+                    window.Close();
+            };
+
+            model.StartBackgroundFileChecks();
+            await model.FileFactsLoadingTask.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+            Assert.False(window.IsVisible);
+            Assert.False(model.IsCheckingFiles);
+            Assert.Equal(1, model.FileCheckCompleted);
+            Assert.Equal(status, model.Status);
+        }
+        finally { if (window.IsVisible) window.Close(); }
     }
 
     [AvaloniaFact]

@@ -154,6 +154,33 @@ public class MovieSortingTests
         Assert.Equal(new[] { beta }, model.Movies);
     }
     [AvaloniaFact]
+    public void SemicolonSearchRequiresEachGenreAndKeepsPlainTextSearch()
+    {
+        using var model = new MainViewModel(settings: new AppSettings());
+        var both = new MovieViewModel { Title = "Signal", Year = "1986", GenresString = "Sci-Fi, Horror" };
+        var one = new MovieViewModel { Title = "Night", GenresString = "Horror" };
+        var similar = new MovieViewModel { Title = "Panic", GenresString = "Horror Comedy, Sci-Fi" };
+        var literalTitle = new MovieViewModel { Title = "Part One; Part Two" };
+        typeof(MainViewModel).GetField("allMovies", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(model, new List<MovieViewModel> { both, one, similar, literalTitle });
+
+        model.Query = "horror;  SCI-FI ;";
+        Assert.Same(both, Assert.Single(model.Movies));
+
+        model.Query = "Signal 1986";
+        Assert.Same(both, Assert.Single(model.Movies));
+
+        model.Query = "Horror";
+        Assert.Equal(3, model.Movies.Count);
+
+        model.Query = "Part One; Part Two";
+        Assert.Same(literalTitle, Assert.Single(model.Movies));
+
+        model.Query = " ; ; ";
+        Assert.Equal(4, model.Movies.Count);
+    }
+
+    [AvaloniaFact]
     public async Task ReloadPublishesOnlyDatedMoviesInTheChosenOrder()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

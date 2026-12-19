@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Shared by every platform built from this source revision: YYMM.day.counter. -->
-    <VideoScrapBuildNumber>2612.15.3</VideoScrapBuildNumber>
+    <VideoScrapBuildNumber>2612.19.1</VideoScrapBuildNumber>
   </PropertyGroup>
   <ItemGroup>
     <AssemblyMetadata Include="BuildNumber" Value="$(VideoScrapBuildNumber)" />
