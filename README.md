@@ -17,7 +17,7 @@ VideoScrap 2000 is a desktop library manager for movies and TV shows on Windows,
 - **Artwork:** download posters, fanart, logos, banners and episode stills from TMDB, Fanart.tv and TVmaze.
 - **Kodi support:** save NFOs and artwork beside your videos, with backups of replaced files.
 - **AI-assisted plot outlines:** prepare a prompt for ChatGPT or another AI service, then paste the summary back into the app.
-- **Your language and style:** English/German interface, independent metadata and artwork languages, light/dark themes and optional fanart backgrounds.
+- **Your language and style:** multilingual interface, independent metadata and artwork languages, light/dark themes and optional fanart backgrounds.
 - **Everyday browsing:** poster thumbnails, star ratings, search, sorting and automatic technical media details.
 
 ## Get started

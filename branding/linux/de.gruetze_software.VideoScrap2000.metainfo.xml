@@ -14,18 +14,20 @@
   <ul>
     <li>Movies and TV shows - manage films, seasons and episodes in separate libraries.</li>
     <li xml:lang="de">Filme und Serien - Verwalte Filme, Staffeln und Episoden in getrennten Mediatheken.</li>
+    <li>Episode renaming - preview new filenames for individual episodes or an entire season. Rename the videos, matching NFO files, artwork and subtitles together.</li>
+    <li xml:lang="de">Episoden umbenennen - Prüfe die neuen Dateinamen für einzelne Episoden oder eine ganze Staffel in der Vorschau. Videos, zugehörige NFO-Dateien, Bilder und Untertitel werden gemeinsam umbenannt.</li>
     <li>Metadata and cast - find details with TMDB and edit descriptions, ratings, genres and cast.</li>
     <li xml:lang="de">Metadaten und Besetzung - Rufe Details über TMDB ab und bearbeite Beschreibungen, Bewertungen, Genres sowie die Besetzungsliste.</li>
     <li>Artwork - download posters, fanart, logos, banners and episode stills from TMDB, Fanart.tv and TVmaze.</li>
     <li xml:lang="de">Grafiken - Lade Poster, Fan-Art, Logos, Banner und Szenenbilder aus Episoden von TMDB, Fanart.tv und TVmaze herunter.</li>
-    <li>Kodi support - save NFOs and artwork beside your videos, with backups of replaced files.</li>
-    <li xml:lang="de">Kodi-Unterstützung - Speichere NFO-Dateien und Grafiken direkt neben deinen Videodateien – inklusive Sicherungskopien für ersetzte Dateien.</li>
+    <li>Kodi support - save NFOs and artwork beside your videos, with backups of replaced files. Choose whether each movie source uses video filenames or folder names for metadata searches and Kodi naming.</li>
+    <li xml:lang="de">Kodi-Unterstützung - Speichere NFO-Dateien und Grafiken direkt neben deinen Videodateien – inklusive Sicherungskopien für ersetzte Dateien. Wähle pro Filmquelle, ob Dateinamen oder Ordnernamen für die Metadatensuche und die Kodi-Benennung verwendet werden.</li>
     <li>AI-assisted plot outlines - prepare a prompt for ChatGPT or another AI service, then paste the summary back into the app.</li>
     <li xml:lang="de">KI-gestützte Handlungszusammenfassungen - Erstelle einen Prompt für ChatGPT oder einen anderen KI-Dienst und füge die generierte Zusammenfassung anschließend in die App ein.</li>
-    <li>Your language and style - English/German interface, independent metadata and artwork languages, light/dark themes and optional fanart backgrounds.</li>
-    <li xml:lang="de">Sprache und Design - Benutzeroberfläche auf Englisch oder Deutsch, unabhängig wählbare Sprachen für Metadaten und Grafiken, helle oder dunkle Designs sowie optionale Fan-Art-Hintergründe.</li>
-    <li>Everyday browsing - poster thumbnails, star ratings, search, sorting and automatic technical media details.</li>
-    <li xml:lang="de">Komfortables Durchstöbern - Poster-Vorschaubilder, Sterne-Bewertungen, Such- und Sortierfunktionen sowie automatische Anzeige technischer Mediendetails.</li>
+    <li>Your language and style - multilingual interface, independent metadata and artwork languages, light/dark themes and optional fanart backgrounds.</li>
+    <li xml:lang="de">Sprache und Design - mehrsprachige Benutzeroberfläche, unabhängig wählbare Sprachen für Metadaten und Grafiken, helle oder dunkle Designs sowie optionale Fan-Art-Hintergründe.</li>
+    <li>Everyday browsing - poster thumbnails, star ratings, search, sorting and automatic technical media details. Combine genres in a movie search to find films that match them all.</li>
+    <li xml:lang="de">Komfortables Durchstöbern - Poster-Vorschaubilder, Sterne-Bewertungen, Such- und Sortierfunktionen sowie automatische Anzeige technischer Mediendetails. Kombiniere bei der Filmsuche mehrere Genres, um Filme zu finden, die zu allen passen.</li>
   </ul>
 </description>
   <launchable type="desktop-id">de.gruetze_software.VideoScrap2000.desktop</launchable>
