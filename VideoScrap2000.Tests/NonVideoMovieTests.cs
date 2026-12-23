@@ -74,7 +74,7 @@ public sealed class NonVideoMovieTests : IDisposable
         await File.WriteAllBytesAsync(video, [1], Ct);
         Assert.Equal(video, await metadata.ReconcileMovieVideoPathAsync(movie.Id, empty, Ct));
         Assert.Equal(2, (await metadata.LoadMoviesAsync()).Count);
-        await movie.LoadFullDetailsAsync(metadata);
+        await movie.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
         Assert.Equal("Catalog title", movie.FullMovieNFO!.Title);
         Assert.Equal(userSettings, File.Exists(settingsPath) ? await File.ReadAllTextAsync(settingsPath, Ct) : null);
     }

@@ -14,6 +14,68 @@ public sealed class StartupFileCheckTests : IDisposable
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [AvaloniaFact]
+    public async Task SwitchingMoviesShowsCachedTextAndCancelsThePreviousDetailRead()
+    {
+        var database = new DatabaseManager(Path.Combine(root, "selection.sqlite"));
+        await database.InitializeDatabaseAsync();
+        using var metadata = new MetadataService(database);
+        foreach (var name in new[] { "A", "B", "Body Bags" })
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            await metadata.SaveMovieAsync(new Movie
+            {
+                Title = name, Year = "1993", Plot = $"Plot for {name}", Genres = ["Horror"], Tagline = $"Tagline for {name}"
+            }, folder, "", false, Ct, writeFiles: false);
+        }
+
+        using var model = new MainViewModel(database, new AppSettings());
+        model.MovieSortIndex = 1;
+        await model.InitializeAsync();
+        await model.ArtworkLoadingTask;
+        Assert.Equal("A", model.SelectedMovie?.Title);
+        var next = model.Movies.Single(movie => movie.Title == "B");
+        var bodyBags = model.Movies.Single(movie => movie.Title == "Body Bags");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var heldDatabase = database.ExecuteAsync(async _ =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(Ct);
+        }, Ct);
+        try
+        {
+            await entered.Task.WaitAsync(Ct);
+            model.SelectedMovie = next;
+            var previousLoad = model.ArtworkLoadingTask;
+            Assert.Equal(next.Title, model.Title);
+            Assert.Equal($"Plot for {next.Title}", model.Plot);
+            Assert.Empty(model.Tagline);
+
+            model.SelectedMovie = bodyBags;
+            Assert.Equal("Body Bags", model.Title);
+            Assert.Equal("1993", model.Year);
+            Assert.Equal("Horror", model.Genres);
+            Assert.Equal("Plot for Body Bags", model.Plot);
+            Assert.Empty(model.Tagline);
+            Assert.False(model.CanEdit);
+            Assert.False(model.SaveCommand.CanExecute(null));
+            await previousLoad.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.False(next.IsFullDetailsLoaded);
+            Assert.False(model.ArtworkLoadingTask.IsCompleted);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await heldDatabase;
+            await model.ArtworkLoadingTask.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        }
+
+        Assert.Equal("Body Bags", model.Title);
+        Assert.Equal("Tagline for Body Bags", model.Tagline);
+        Assert.True(model.CanEdit);
+    }
+
+    [AvaloniaFact]
     public async Task BackgroundChecksWaitForActiveOperationsAndResumeWithoutRestarting()
     {
         var database = new DatabaseManager(Path.Combine(root, "paused.sqlite"));

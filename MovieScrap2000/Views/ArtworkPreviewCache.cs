@@ -54,6 +54,7 @@ internal sealed class ArtworkPreviewCache(long capacity = 96 * 1024 * 1024)
                 return await Task.Run(async () =>
                 {
                     var stamp = local ? FileStamp.Read(path) : default;
+                    token.ThrowIfCancellationRequested();
                     long startedAt;
                     lock (sync)
                     {
@@ -67,6 +68,7 @@ internal sealed class ArtworkPreviewCache(long capacity = 96 * 1024 * 1024)
                     var bytes = data ?? (remote
                         ? await Client.GetByteArrayAsync(path, token)
                         : await File.ReadAllBytesAsync(path, token));
+                    token.ThrowIfCancellationRequested();
                     var bitmap = ArtworkDecoder.DecodePreview(bytes, width);
                     if (bitmap is null) return null;
                     if (token.IsCancellationRequested) { bitmap.Dispose(); token.ThrowIfCancellationRequested(); }
@@ -101,6 +103,7 @@ internal sealed class ArtworkPreviewCache(long capacity = 96 * 1024 * 1024)
     internal async Task<IReadOnlyList<(string Type, string Path)>> FindArtworkAsync(string folder, string video,
         CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var key = Path.Combine(folder, Path.GetFileName(video));
         long startedAt;
         lock (sync)
@@ -110,6 +113,7 @@ internal sealed class ArtworkPreviewCache(long capacity = 96 * 1024 * 1024)
             startedAt = revision;
         }
         var result = await Task.Run(() => MainViewModel.FindArtwork(folder, video).ToArray(), token);
+        token.ThrowIfCancellationRequested();
         lock (sync)
         {
             if (startedAt != revision) return result;

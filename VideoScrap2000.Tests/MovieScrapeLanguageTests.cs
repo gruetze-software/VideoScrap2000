@@ -172,7 +172,7 @@ public sealed class MovieScrapeLanguageTests
             await new MovieManager(otherMetadata).ScanDirectoryAsync(library, Ct);
             var imported = await otherMetadata.LoadMoviesAsync();
             Assert.Equal(2, imported.Count);
-            foreach (var movie in imported) await movie.LoadFullDetailsAsync(otherMetadata);
+            foreach (var movie in imported) await movie.LoadFullDetailsAsync(otherMetadata, TestContext.Current.CancellationToken);
             Assert.Equal("sv", imported.Single(movie => movie.Title == "Bilar").FullMovieNFO?.ScrapeLanguage);
             Assert.Null(imported.Single(movie => movie.Title == "Cars").FullMovieNFO?.ScrapeLanguage);
 

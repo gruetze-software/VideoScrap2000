@@ -70,6 +70,12 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.5.9" type="stable" date="2026-12-23">
+      <description>
+        <p>Show movie details immediately while artwork and full metadata load in the background. Remove GitHub update checks.</p>
+        <p xml:lang="de">Zeigt Filmdetails sofort an und lädt Bilder und vollständige Metadaten im Hintergrund. Entfernt die GitHub-Updatesuche.</p>
+      </description>
+    </release>
     <release version="1.5.8" type="stable" date="2026-12-19">
       <description>
         <p>New interface languages, multi-genre movie search, and a fix for cancelling background file checks on exit.</p>

@@ -60,7 +60,7 @@ Confirm the exact application identity with **security find-identity -v -p codes
 
 The release workflow also builds this Store input automatically, using the same build number as the other platforms. It remains an Actions artifact, separate from the public downloads. The Store signing script preserves the input's build number, checks the profile's bundle ID and expiry, embeds the profile, enables App Sandbox, signs native code and the app, and generates the signed .pkg. It preserves the helper entitlements, readable file permissions, certificate checks and quarantine removal required by the previous TestFlight fixes. Signing identities must have their private keys in your Mac's keychain.
 
-The Store variant enables outgoing network access and read/write access to folders chosen through the system picker. Security-scoped bookmarks preserve access to configured library folders after restart. GitHub update checks are hidden.
+The Store variant enables outgoing network access and read/write access to folders chosen through the system picker. Security-scoped bookmarks preserve access to configured library folders after restart.
 
 ## Test and submit
 

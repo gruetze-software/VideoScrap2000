@@ -57,7 +57,7 @@ public sealed class LibraryTests : IDisposable
         using var metadata = service.Metadata;
         await service.Scanner.ScanDirectoryAsync(library, Ct);
         var cached = Assert.Single(await metadata.LoadMoviesAsync());
-        await cached.LoadFullDetailsAsync(metadata);
+        await cached.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
         Assert.Equal("Old Person", Assert.Single(cached.FullMovieNFO!.Actors).Name);
 
         var writerDatabase = new DatabaseManager(Path.Combine(root, "other-device.sqlite"));
@@ -73,7 +73,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal("Old Person", Assert.Single(cached.FullMovieNFO.Actors).Name);
         await service.Scanner.ScanDirectoryAsync(library, Ct);
         var refreshed = Assert.Single(await metadata.LoadMoviesAsync());
-        await refreshed.LoadFullDetailsAsync(metadata);
+        await refreshed.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
         var actor = Assert.Single(refreshed.FullMovieNFO!.Actors);
         Assert.Equal("New Person", actor.Name);
         Assert.Equal("New role", actor.Role);
@@ -96,7 +96,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal("Die Rückkehr", movie.Title);
         Assert.Equal(original, await File.ReadAllTextAsync(nfoPath, Ct));
         Assert.Equal(2, Directory.GetFiles(folder).Length);
-        await movie.LoadFullDetailsAsync(service.Metadata);
+        await movie.LoadFullDetailsAsync(service.Metadata, TestContext.Current.CancellationToken);
         Assert.Equal("Grüße aus Köln", movie.FullMovieNFO!.Plot);
         Assert.Single(movie.Actors!);
     }
@@ -111,7 +111,7 @@ public sealed class LibraryTests : IDisposable
         Assert.Single(await service.Metadata.LoadMoviesAsync());
         Assert.Single(Directory.GetFiles(folder));
         var movie = Assert.Single(await service.Metadata.LoadMoviesAsync());
-        await movie.LoadFullDetailsAsync(service.Metadata);
+        await movie.LoadFullDetailsAsync(service.Metadata, TestContext.Current.CancellationToken);
         Assert.NotNull(movie.FullMovieNFO);
     }
 
@@ -172,8 +172,8 @@ public sealed class LibraryTests : IDisposable
             {
                 using var command = connection.CreateCommand();
                 command.CommandText = "SELECT NfoModified FROM Movie";
-                Assert.Equal(File.GetLastWriteTimeUtc(expected).Ticks, (long)(await command.ExecuteScalarAsync())!);
-            });
+                Assert.Equal(File.GetLastWriteTimeUtc(expected).Ticks, (long)(await command.ExecuteScalarAsync(Ct))!);
+            }, Ct);
         }
         Assert.True(File.Exists(expected + ".bak"));
         var scanner = new MovieManager(metadata);
@@ -258,7 +258,7 @@ public sealed class LibraryTests : IDisposable
         var service = await CreateAsync();
         await service.Scanner.ScanDirectoryAsync(Path.Combine(root, "Filme"), Ct);
         var movie = Assert.Single(await service.Metadata.LoadMoviesAsync());
-        await movie.LoadFullDetailsAsync(service.Metadata);
+        await movie.LoadFullDetailsAsync(service.Metadata, TestContext.Current.CancellationToken);
         movie.FullMovieNFO!.Title = "Überarbeitet";
         await service.Metadata.SaveMovieAsync(movie.FullMovieNFO, folder, video, false, Ct);
         var xml = XDocument.Load(Path.Combine(folder, "movie.nfo"));

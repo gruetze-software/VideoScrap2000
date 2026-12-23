@@ -10,6 +10,9 @@ internal static class MacFolderAccess
     private static readonly Dictionary<string, string> Bookmarks = [];
     private static int users;
     private static string FilePath => Path.Combine(Utils.GetOptionsPath(), "folder-bookmarks.json");
+    private static bool IsMacAppStore => OperatingSystem.IsMacOS() &&
+        (File.Exists(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "mac-app-store")) ||
+         File.Exists(Path.Combine(AppContext.BaseDirectory, "..", "_MASReceipt", "receipt")));
 
     internal static void Retain() => users++;
 
@@ -24,8 +27,8 @@ internal static class MacFolderAccess
 
     internal static async Task RestoreAsync(IStorageProvider storage, IEnumerable<string> configuredFolders)
     {
-        System.Diagnostics.Trace.WriteLine($"[Folder access] Restore: Store={ReleaseUpdateCheck.IsMacAppStore}; bookmark file={FilePath}; exists={File.Exists(FilePath)}.");
-        if (!ReleaseUpdateCheck.IsMacAppStore) return;
+        System.Diagnostics.Trace.WriteLine($"[Folder access] Restore: Store={IsMacAppStore}; bookmark file={FilePath}; exists={File.Exists(FilePath)}.");
+        if (!IsMacAppStore) return;
         if (File.Exists(FilePath))
             LoadBookmarks(JsonSerializer.Deserialize<Dictionary<string, string>>(await File.ReadAllTextAsync(FilePath)) ?? []);
         System.Diagnostics.Trace.WriteLine($"[Folder access] Loaded bookmarks: {Bookmarks.Count}.");
@@ -61,7 +64,7 @@ internal static class MacFolderAccess
 
     internal static async Task RememberAsync(IStorageFolder folder)
     {
-        if (!ReleaseUpdateCheck.IsMacAppStore || folder.TryGetLocalPath() is not { } path) return;
+        if (!IsMacAppStore || folder.TryGetLocalPath() is not { } path) return;
         path = NormalizePath(path);
         var bookmark = await folder.SaveBookmarkAsync();
         if (string.IsNullOrEmpty(bookmark))
@@ -93,7 +96,7 @@ internal static class MacFolderAccess
 
     internal static async Task ForgetUnconfiguredAsync(IEnumerable<string> configuredFolders)
     {
-        if (!ReleaseUpdateCheck.IsMacAppStore) return;
+        if (!IsMacAppStore) return;
         ForgetUnconfigured(configuredFolders);
         await SaveBookmarksAsync();
     }

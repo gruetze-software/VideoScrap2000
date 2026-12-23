@@ -38,7 +38,7 @@ public sealed class MovieVideoReplacementTests
             Assert.Equal(changed, result is not null);
             var reloaded = Assert.Single(await metadata.LoadMoviesAsync());
             Assert.Equal(changed ? Path.Combine(folder, "new0.MKV") : old, reloaded.VideoFilePath);
-            await reloaded.LoadFullDetailsAsync(metadata);
+            await reloaded.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
             Assert.Equal("Lucy", reloaded.FullMovieNFO!.Title);
             Assert.Equal("Keep this plot", reloaded.FullMovieNFO.Plot);
             Assert.Equal("240832", reloaded.FullMovieNFO.TmdbId);

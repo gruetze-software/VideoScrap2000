@@ -41,7 +41,6 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel model, bool initialize, WindowPlacementStore? placementStore = null)
     {
         InitializeComponent();
-        ToolTip.SetTip(VersionButton, Localization.Locale.T(ReleaseUpdateCheck.IsAvailable ? "Nach Updates suchen" : "Über VideoScrap 2000"));
         // macOS uses the dedicated ICNS in the signed app bundle.
         if (!OperatingSystem.IsMacOS())
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://VideoScrap2000/Assets/videoscrap-2000.png")));
@@ -105,12 +104,6 @@ public partial class MainWindow : Window
     }
     internal bool CanUseAppMenu => IsVisible && !model.IsBusy;
     internal Task OpenAboutAsync() => new AboutWindow().ShowDialog(this);
-    private async void CheckUpdatesFromVersion(object? sender, RoutedEventArgs e)
-    {
-        var dialog = new AboutWindow();
-        if (ReleaseUpdateCheck.IsAvailable) dialog.Opened += async (_, _) => await dialog.CheckUpdatesAsync();
-        await dialog.ShowDialog(this);
-    }
     private async void ShowAbout(object? sender, RoutedEventArgs e) => await OpenAboutAsync();
     private async void ShowSettings(object? sender, RoutedEventArgs e)
         => await OpenSettingsAsync();

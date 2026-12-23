@@ -6,11 +6,6 @@
         <Image Source="/Assets/videoscrap-2000.png" RenderOptions.BitmapInterpolationMode="HighQuality" Width="80" Height="80" HorizontalAlignment="Center"/>
         <TextBlock Text="VideoScrap 2000" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
         <TextBlock x:Name="VersionText" Classes="secondary" HorizontalAlignment="Center"/>
-        <StackPanel x:Name="UpdatePanel" IsVisible="False" Spacing="6">
-          <Button x:Name="CheckUpdateButton" Click="CheckUpdates" HorizontalAlignment="Center"/>
-          <TextBlock x:Name="UpdateStatus" IsVisible="False" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center"/>
-          <Button x:Name="DownloadUpdateButton" Click="OpenUpdate" IsVisible="False" HorizontalAlignment="Center"/>
-        </StackPanel>
         <TextBlock Text="{DynamicResource LFC451D627D21}" FontSize="15" HorizontalAlignment="Center"/>
         <TextBlock Text="{DynamicResource LE1489F7ADC70}" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.8" Margin="8,0"/>
         <Separator Margin="0,6"/>

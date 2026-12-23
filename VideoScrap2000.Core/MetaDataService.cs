@@ -198,7 +198,7 @@ public class MetadataService : IDisposable
             command.Parameters.AddWithValue("@folder", folderPath);
             command.Parameters.AddWithValue("@created", (object?)facts.NfoCreatedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? DBNull.Value);
             await command.ExecuteNonQueryAsync(token);
-        });
+        }, token);
     }
 
 	/// <summary>
@@ -207,41 +207,53 @@ public class MetadataService : IDisposable
 	/// <returns>The replacement path, or null when no safe change is possible.</returns>
 	public async Task<string?> ReconcileMovieVideoPathAsync(int movieId, string folderPath, CancellationToken token)
     {
-        return await _dbManager.ExecuteAsync<string?>(async connection =>
+        var stored = await _dbManager.ExecuteAsync<(string? Path, string? Json)?>(async connection =>
         {
             using var read = connection.CreateCommand();
             read.CommandText = "SELECT VideoFilePath, JsonMetadata FROM Movie WHERE Id = @Id";
             read.Parameters.AddWithValue("@Id", movieId);
-            string oldPath;
-            string? json;
-            using (var reader = await read.ExecuteReaderAsync(token))
-            {
-                if (!await reader.ReadAsync(token)) return null;
-                oldPath = reader.IsDBNull(0) ? "" : reader.GetString(0);
-                json = reader.IsDBNull(1) ? null : reader.GetString(1);
-            }
-            if (File.Exists(oldPath) || !Directory.Exists(folderPath)) return null;
-            string[] candidates;
-            try
-            {
-                candidates = Directory.EnumerateFiles(folderPath)
-                    .Where(path => MovieManager.VideoExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
-                    .Take(2).ToArray();
-            }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-            if (candidates.Length != 1 || candidates[0] == oldPath) return null;
-            // Preserve cached metadata and actor links; only technical data belongs to the old file.
-            var nfo = string.IsNullOrWhiteSpace(json) ? null : NfoSerializer.Deserialize<Movie>(json);
-            if (nfo is not null) nfo.FileInfo = null;
+            using var reader = await read.ExecuteReaderAsync(token);
+            if (!await reader.ReadAsync(token)) return null;
+            return (reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1));
+        }, token);
+        if (stored is not { } previous) return null;
+
+        // A slow network folder must not hold up metadata reads for other movies.
+        token.ThrowIfCancellationRequested();
+        if (File.Exists(previous.Path)) return null;
+        token.ThrowIfCancellationRequested();
+        if (!Directory.Exists(folderPath)) return null;
+        token.ThrowIfCancellationRequested();
+        string[] candidates;
+        try
+        {
+            candidates = Directory.EnumerateFiles(folderPath)
+                .Where(path =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    return MovieManager.VideoExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
+                })
+                .Take(2).ToArray();
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        if (candidates.Length != 1 || candidates[0] == previous.Path) return null;
+
+        // Discard technical data for the old file while preserving concurrent edits.
+        var nfo = string.IsNullOrWhiteSpace(previous.Json) ? null : NfoSerializer.Deserialize<Movie>(previous.Json);
+        if (nfo is not null) nfo.FileInfo = null;
+        return await _dbManager.ExecuteAsync<string?>(async connection =>
+        {
             using var update = connection.CreateCommand();
-            update.CommandText = "UPDATE Movie SET VideoFilePath = @Path, JsonMetadata = @Json WHERE Id = @Id";
-            update.Parameters.AddWithValue("@Path", candidates[0]);
-            update.Parameters.AddWithValue("@Json", (object?)(nfo is null ? json : NfoSerializer.Serialize(nfo)) ?? DBNull.Value);
+            update.CommandText = "UPDATE Movie SET VideoFilePath = @Path, JsonMetadata = @Json " +
+                "WHERE Id = @Id AND VideoFilePath IS @OldPath AND JsonMetadata IS @OldJson";
             update.Parameters.AddWithValue("@Id", movieId);
-            await update.ExecuteNonQueryAsync(token);
-            return candidates[0];
-        });
+            update.Parameters.AddWithValue("@Path", candidates[0]);
+            update.Parameters.AddWithValue("@Json", (object?)(nfo is null ? previous.Json : NfoSerializer.Serialize(nfo)) ?? DBNull.Value);
+            update.Parameters.AddWithValue("@OldPath", (object?)previous.Path ?? DBNull.Value);
+            update.Parameters.AddWithValue("@OldJson", (object?)previous.Json ?? DBNull.Value);
+            return await update.ExecuteNonQueryAsync(token) == 1 ? candidates[0] : null;
+        }, token);
     }
 
 	public async Task<int> CheckMovieExistsAsync(string folderPath, CancellationToken cancellationToken)
@@ -273,7 +285,7 @@ public class MetadataService : IDisposable
 	/// <param name="movieId"></param>
 	/// <returns></returns>
 	/// <exception cref="Exception"></exception>
-	public async Task<(Movie Nfo, List<Actor> Actors)> LoadFullMovieDetailsAsync(int movieId)
+	public async Task<(Movie Nfo, List<Actor> Actors)> LoadFullMovieDetailsAsync(int movieId, CancellationToken token = default)
 	{
 		return await _dbManager.ExecuteAsync<(Movie Nfo, List<Actor> Actors)>(async connection =>
 		{
@@ -285,7 +297,7 @@ public class MetadataService : IDisposable
 				command.Parameters.AddWithValue("@Id", movieId);
 
 				// ExecuteScalarAsync muss hier direkt ausgeführt und awaitet werden.
-				var result = await command.ExecuteScalarAsync();
+				var result = await command.ExecuteScalarAsync(token);
 				json = result as string;
 			}
 
@@ -305,9 +317,9 @@ public class MetadataService : IDisposable
 			{
 				command.CommandText = actorQuery;
 				command.Parameters.AddWithValue("@Id", movieId);
-				using (var reader = await command.ExecuteReaderAsync())
+				using (var reader = await command.ExecuteReaderAsync(token))
 				{
-					while (await reader.ReadAsync())
+					while (await reader.ReadAsync(token))
 					{
 						localActors.Add(new Actor
 						{
@@ -324,7 +336,7 @@ public class MetadataService : IDisposable
 
 			// --- 3. Rückgabe der kombinierten Ergebnisse ---
 			return (nfo, localActors);
-		});
+		}, token);
 	}
 
 
@@ -1933,12 +1945,13 @@ public class MovieViewModel : System.ComponentModel.INotifyPropertyChanged
 	public bool IsFullDetailsLoaded { get; private set; } = false;
 
 	// Methode zum Laden der vollen Details (Muss von MetadataService injiziert werden)
-	public async Task LoadFullDetailsAsync(MetadataService service)
+	public async Task LoadFullDetailsAsync(MetadataService service, CancellationToken token = default)
 	{
 		if (IsFullDetailsLoaded) return; // Doppeltes Laden verhindern
 
 		// Diese neue Methode im Service lädt JSON und Junctions
-		var details = await service.LoadFullMovieDetailsAsync(this.Id);
+		var details = await service.LoadFullMovieDetailsAsync(this.Id, token);
+		token.ThrowIfCancellationRequested();
 
 		this.FullMovieNFO = details.Nfo;
 		this.Actors = details.Actors; // Oder wie auch immer die Actors zurückgegeben werden

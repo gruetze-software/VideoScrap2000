@@ -47,7 +47,7 @@ public sealed class ScanRegressionTests : IDisposable
         Assert.Equal("Eine echte deutsche Inhaltsangabe.", model.Plot);
         Assert.Empty(model.PlotPlaceholder);
         var placeholder = (await metadata.LoadMoviesAsync()).Single(movie => movie.FolderPath == fresh);
-        await placeholder.LoadFullDetailsAsync(metadata);
+        await placeholder.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
         Assert.True(string.IsNullOrEmpty(placeholder.FullMovieNFO!.Plot));
     }
 
@@ -106,7 +106,7 @@ public sealed class ScanRegressionTests : IDisposable
         Assert.Equal(2, movies.Select(m => m.Id).Distinct().Count());
         foreach (var movie in movies)
         {
-            await movie.LoadFullDetailsAsync(metadata);
+            await movie.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
             Assert.Equal(Path.GetFileName(movie.FolderPath), movie.FullMovieNFO!.Plot);
         }
     }
@@ -137,12 +137,12 @@ public sealed class ScanRegressionTests : IDisposable
             await command.ExecuteNonQueryAsync();
             command.CommandText = "ALTER TABLE Movie DROP COLUMN NfoCreatedAtUtc; PRAGMA user_version=1;";
             await command.ExecuteNonQueryAsync();
-        });
+        }, Ct);
         await database.InitializeDatabaseAsync();
         await database.InitializeDatabaseAsync();
         var movie = Assert.Single(await metadata.LoadMoviesAsync());
         Assert.Equal(id, movie.Id);
-        await movie.LoadFullDetailsAsync(metadata);
+        await movie.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
         var actor = Assert.Single(movie.Actors!);
         Assert.Equal(new byte[] { 1, 2, 3 }, await metadata.GetActorPictureAsync(actor.Id, Ct));
         await database.ExecuteAsync(async connection =>
@@ -154,13 +154,13 @@ public sealed class ScanRegressionTests : IDisposable
             command.CommandText = "PRAGMA foreign_key_check;";
             using var reader = await command.ExecuteReaderAsync();
             Assert.False(await reader.ReadAsync());
-        });
+        }, Ct);
         await database.ExecuteAsync(async connection =>
         {
             using var command = connection.CreateCommand();
             command.CommandText = "UPDATE Movie SET ImdbId='tt123'; INSERT INTO Movie(ImdbId,Title,FolderPath,DateAdded,DateModified) VALUES('tt123','Other','other','2026-01-01','2026-01-01');";
             await command.ExecuteNonQueryAsync();
-        });
+        }, Ct);
         Assert.Equal(2, (await metadata.LoadMoviesAsync()).Count);
     }
 
@@ -194,7 +194,7 @@ public sealed class ScanRegressionTests : IDisposable
         Assert.All(progress, p => Assert.Equal(folderCount, p.Total));
         Assert.Equal(folderCount, (await metadata.LoadMoviesAsync()).Count);
         var movie = (await metadata.LoadMoviesAsync())[0];
-        await movie.LoadFullDetailsAsync(metadata);
+        await movie.LoadFullDetailsAsync(metadata, TestContext.Current.CancellationToken);
         Assert.StartsWith("https://images.example/", Assert.Single(movie.Actors!).Thumb);
     }
 

@@ -101,15 +101,15 @@ namespace MovieScrap2000
     /// </summary>
     /// <param name="action">Der Code, der mit der geöffneten Verbindung ausgeführt werden soll.</param>
     /// <returns>Task</returns>
-    public async Task ExecuteAsync(Func<SqliteConnection, Task> action)
+    public async Task ExecuteAsync(Func<SqliteConnection, Task> action, CancellationToken token = default)
     {
-      await AsyncDbLock.WaitAsync(); // Wartet asynchron auf das Lock
+      await AsyncDbLock.WaitAsync(token); // Wartet asynchron auf das Lock
 
       try
       {
         using (var connection = new SqliteConnection(_connectionString))
         {
-          await connection.OpenAsync();
+          await connection.OpenAsync(token);
           await action(connection);
         }
       }
@@ -126,15 +126,15 @@ namespace MovieScrap2000
     /// <typeparam name="T">Der Typ</typeparam>
     /// <param name="executionLogic">Der Code, der mit der geöffneten Verbindung ausgeführt werden soll.</param>
     /// <returns>Task<typeparamref name="T"/></returns>
-    public async Task<T> ExecuteAsync<T>(Func<SqliteConnection, Task<T>> executionLogic)
+    public async Task<T> ExecuteAsync<T>(Func<SqliteConnection, Task<T>> executionLogic, CancellationToken token = default)
     {
-      await AsyncDbLock.WaitAsync(); // Erwerbe asynchron das Lock
+      await AsyncDbLock.WaitAsync(token); // Erwerbe asynchron das Lock
 
       try
       {
         using (var connection = new SqliteConnection(_connectionString))
         {
-          await connection.OpenAsync();
+          await connection.OpenAsync(token);
 
           // Führe die gesamte komplexe Abruflotik aus (beide Abfragen)
           return await executionLogic(connection);

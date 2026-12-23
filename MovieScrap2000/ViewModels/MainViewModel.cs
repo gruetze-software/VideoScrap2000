@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media.Imaging;
@@ -587,10 +588,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
         using var selectionTiming = new TraceTiming($"[Selection] Movie {movie.Id}");
         try
         {
+            ShowMovieMetadata(movie, new Movie
+            {
+                Runtime = int.TryParse(movie.Runtime, out var minutes) ? minutes : 0,
+                RatingString = movie.Rating > 0 ? movie.Rating.ToString(CultureInfo.InvariantCulture) : null
+            });
+            TechnicalDetails = "";
             using (new TraceTiming("[Selection] Cached metadata"))
-                await Task.Run(() => movie.LoadFullDetailsAsync(metadata), token);
+                await Task.Run(() => movie.LoadFullDetailsAsync(metadata, token), token);
+            token.ThrowIfCancellationRequested();
+            if (version != selectionVersion) return;
+            var nfo = movie.FullMovieNFO ?? new Movie { Title = movie.Title, Year = movie.Year, Plot = movie.Plot };
+            movie.FullMovieNFO = nfo;
+            ShowMovieMetadata(movie, nfo);
+
             using (new TraceTiming("[Selection] Resolve video path"))
                 await ReconcileVideoPathAsync(movie, token);
+            token.ThrowIfCancellationRequested();
             using (new TraceTiming("[Selection] Check movie folder"))
             {
                 var facts = await ReadAndCacheFileFactsAsync(movie, token);
@@ -598,27 +612,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 movie.UpdateFileFacts(facts);
             }
             if (version != selectionVersion) return;
-            var nfo = movie.FullMovieNFO ?? new Movie { Title = movie.Title, Year = movie.Year, Plot = movie.Plot };
-            movie.FullMovieNFO = nfo;
-            OnPropertyChanged(nameof(MovieMetadataLanguage));
-            OnPropertyChanged(nameof(MovieArtworkLanguage));
-            OnPropertyChanged(nameof(MovieLanguageLabel));
-            Title = nfo.Title ?? movie.Title;
-            OriginalTitle = nfo.OriginalTitle ?? "";
-            Year = nfo.Year ?? movie.Year;
-            Genres = nfo.DisplayGenres ?? movie.GenresString.Replace(", ", "; ");
-            var plot = nfo.Plot ?? movie.Plot;
-            Plot = plot == PlaceholderPlotText ? "" : plot;
-            OnPropertyChanged(nameof(PlotPlaceholder));
-            Tagline = nfo.Tagline ?? "";
-            Imdb = nfo.Id ?? nfo.ImdbIdFromUnique ?? "";
-            Directors = nfo.DisplayDirectors ?? "";
-            LoadExtendedMetadata(nfo);
             var artworkDiscovery = ArtworkPreviewCache.Shared.FindArtworkAsync(movie.FolderPath, movie.VideoFilePath, token);
             ArtworkDiscoveryTask = artworkDiscovery;
-            IsDetailReady = true;
             var technicalDetailsTask = LoadTechnicalDetailsAsync(movie, nfo, version, token);
             TechnicalDetailsLoadingTask = technicalDetailsTask;
+            IsDetailReady = true;
             IReadOnlyList<(string Type, string Path)> paths;
             using (new TraceTiming("[Selection] Discover artwork")) paths = await artworkDiscovery;
             if (version != selectionVersion) return;
@@ -638,7 +636,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     if (item.Type == ImageTypes.Poster) Poster = bitmap;
                     if (item.Type == ImageTypes.Fanart) FanartBackground = bitmap;
                 }
-                catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException) { Status = $"Bild nicht lesbar: {Path.GetFileName(item.Path)}"; }
+                catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException)
+                {
+                    if (token.IsCancellationRequested || version != selectionVersion) return;
+                    Status = $"Bild nicht lesbar: {Path.GetFileName(item.Path)}";
+                }
             }
             IsImagesLoading = false;
             await technicalDetailsTask;
@@ -652,6 +654,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (version == selectionVersion) { IsImagesLoading = false; imageLoading = null; }
             cts.Dispose();
         }
+    }
+
+    private void ShowMovieMetadata(MovieViewModel movie, Movie nfo)
+    {
+        OnPropertyChanged(nameof(MovieMetadataLanguage));
+        OnPropertyChanged(nameof(MovieArtworkLanguage));
+        OnPropertyChanged(nameof(MovieLanguageLabel));
+        Title = nfo.Title ?? movie.Title;
+        OriginalTitle = nfo.OriginalTitle ?? "";
+        Year = nfo.Year ?? movie.Year;
+        Genres = nfo.DisplayGenres ?? movie.GenresString.Replace(", ", "; ");
+        var plot = nfo.Plot ?? movie.Plot;
+        Plot = plot == PlaceholderPlotText ? "" : plot;
+        OnPropertyChanged(nameof(PlotPlaceholder));
+        Tagline = nfo.Tagline ?? "";
+        Imdb = nfo.Id ?? nfo.ImdbIdFromUnique ?? "";
+        Directors = nfo.DisplayDirectors ?? "";
+        LoadExtendedMetadata(nfo);
     }
 
     internal static IEnumerable<(string Type, string Path)> FindArtwork(MovieViewModel movie, string? requestedType = null)
